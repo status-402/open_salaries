@@ -67,6 +67,7 @@ describe("Open Salaries", () => {
     fireEvent.click(btn("Enviar codigo"));
     await screen.findByLabelText("Codigo de 6 digitos");
     expect(screen.queryByText(/Revisa tu bandeja de entrada/)).not.toBeInTheDocument();
+    expect(screen.getByText("Introduce el código de seis dígitos para continuar.")).toBeVisible();
     change("Codigo de 6 digitos", "741852");
     fireEvent.click(btn("Verificar"));
     expect(await screen.findByLabelText("Puesto")).toBeVisible();

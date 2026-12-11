@@ -258,7 +258,10 @@ export function App() {
     const result = await api("/auth/request-code", { method: "POST", body: JSON.stringify({ email: address }) }, "Solicitando código...");
     setChallengeId(result?.challenge_id ?? "");
     setCode("");
-    if (config.auth_mode === "email") setStatus("Te hemos enviado un correo con el código. Revisa tu bandeja de entrada.", "verify");
+    const confirmation = config.auth_mode === "email"
+      ? "Te hemos enviado un correo con el código. Revisa tu bandeja de entrada."
+      : "Introduce el código de seis dígitos para continuar.";
+    setStatus(confirmation, "verify");
     showDataView("verify");
   }
 
