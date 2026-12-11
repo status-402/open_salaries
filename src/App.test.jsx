@@ -96,12 +96,14 @@ describe("Open Salaries", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /He leído el aviso/ }));
     fireEvent.click(btn("Guardar y ver listado"));
     expect(await screen.findByRole("cell", { name: "Gerente" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Editar mi salario" })).not.toBeInTheDocument();
     expect(saved).toEqual({ ...publication, consent_version: "v2" });
     expect(screen.getAllByRole("columnheader").map((el) => el.textContent)).toEqual(["Puesto", "Categoría actual", "Categoría según funciones", "Salario bruto anual"]);
     expect(screen.queryByRole("button", { name: /CSV|Eliminar/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Salir" })).not.toBeInTheDocument();
     fireEvent.click(btn("Métricas"));
     await screen.findByRole("heading", { name: "Salario medio por categoria" });
+    expect(screen.queryByRole("button", { name: "Editar mi salario" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Salir" })).not.toBeInTheDocument();
     fireEvent.click(btn("Privacidad"));
     expect(screen.queryByRole("button", { name: /^(Email|Salir)$/ })).not.toBeInTheDocument();

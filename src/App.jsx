@@ -514,7 +514,7 @@ export function App() {
 
         {step === "list" && (
           <div className="view-stack">
-            <div className="actions top-actions"><button className="button secondary" onClick={() => setStep("salary")} disabled={isBusy}>Editar mi salario</button><button className="button secondary" onClick={() => loadMetrics()} disabled={isBusy}>Ver metricas</button></div>
+            <div className="actions top-actions"><button className="button secondary" onClick={() => loadMetrics()} disabled={isBusy}>Ver metricas</button></div>
             <div className="filters" aria-label="Filtros del listado">
               <label>Categoría actual<select value={filters.category} onChange={(event) => updateFilter("category", event.target.value)} disabled={isBusy}><option value="">Todas</option>{filterOptions.categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
               <label>Puesto<select value={filters.role} onChange={(event) => updateFilter("role", event.target.value)} disabled={isBusy}><option value="">Todos</option>{filterOptions.roles.map((role) => <option key={role} value={role}>{role}</option>)}</select></label>
@@ -532,7 +532,7 @@ export function App() {
 
         {step === "metrics" && (
           <div className="view-stack">
-            <div className="actions top-actions"><button className="button secondary" onClick={() => loadSalaries()} disabled={isBusy}>Volver al listado</button><button className="button secondary" onClick={() => setStep("salary")} disabled={isBusy}>Editar mi salario</button></div>
+            <div className="actions top-actions"><button className="button secondary" onClick={() => loadSalaries()} disabled={isBusy}>Volver al listado</button></div>
             <header className="section-header"><h2>Salario medio por categoria</h2><p>Salario bruto anual por categoría actual. Solo se muestran categorías con al menos {config.metrics_min_group_size} publicaciones. Percentil: P{config.metrics_percentile}. Importes redondeados a centenas.</p></header>
             {metricsError && <div className="state-card error-card" role="alert"><h2>No se pudieron cargar las metricas</h2><p>{metricsError}</p><button type="button" className="button primary" onClick={() => loadMetrics()} disabled={isBusy}>Reintentar</button></div>}
             {!metricsError && metrics.length === 0 && <p className="empty-state">Todavía no hay ninguna categoría que alcance el umbral mínimo.</p>}
