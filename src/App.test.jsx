@@ -96,7 +96,13 @@ describe("Open Salaries", () => {
     expect(screen.queryByLabelText(/Proyecto|Equipo|Género|Bonus/)).not.toBeInTheDocument();
     change("Puesto", publication.role);
     change("Categoría actual", "Otros");
-    change("Categoría según tus funciones", "B1");
+    const help = btn("Ayuda sobre la categoría según responsabilidades");
+    expect(help).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(help);
+    expect(screen.getByText(/responsabilidades que ya asumes/)).toBeVisible();
+    fireEvent.click(help);
+    expect(screen.getByText(/responsabilidades que ya asumes/)).not.toBeVisible();
+    change("Categoría según responsabilidades", "B1");
     change(/Salario bruto anual/, "60000");
     fireEvent.click(screen.getByRole("checkbox", { name: /He leído el aviso/ }));
     fireEvent.click(btn("Guardar y ver listado"));
@@ -109,7 +115,7 @@ describe("Open Salaries", () => {
     expect(screen.getByRole("cell", { name: "Gerente" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /^(Editar mi salario|Ver metricas)$/ })).not.toBeInTheDocument();
     expect(saved).toEqual({ ...publication, consent_version: "v2", consent_accepted: true });
-    expect(screen.getAllByRole("columnheader").map((el) => el.textContent)).toEqual(["Puesto", "Salario bruto anual", "Categoría actual", "Categoría según funciones"]);
+    expect(screen.getAllByRole("columnheader").map((el) => el.textContent)).toEqual(["Puesto", "Salario bruto anual", "Categoría actual", "Categoría según responsabilidades"]);
     const cells = screen.getAllByRole("cell");
     expect(cells[1]).toHaveTextContent(/60[.\s]?000,00\s*€/);
     expect(cells.slice(2).map((el) => el.textContent)).toEqual(["Otros", "B1"]);

@@ -39,6 +39,23 @@ function RequiredText({ children }) {
   return <span className="label-text">{children}</span>;
 }
 
+function ResponsibilitiesCategoryField({ categories, value, onChange }) {
+  const [helpOpen, setHelpOpen] = useState(false);
+  return (
+    <div className="responsibilities-field">
+      <div className="responsibilities-label">
+        <label htmlFor="responsibilities-category">Categoría según responsabilidades</label>
+        <button type="button" className="field-help-toggle" aria-label="Ayuda sobre la categoría según responsabilidades" aria-expanded={helpOpen} aria-controls="responsibilities-help" onClick={() => setHelpOpen((open) => !open)}>?</button>
+      </div>
+      <p className="subtext" id="responsibilities-help" hidden={!helpOpen}>Si crees que las responsabilidades que ya asumes en tu puesto corresponden a otra categoría que la empresa aún no te ha asignado, indícala aquí. Es opcional.</p>
+      <select id="responsibilities-category" value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="">No indicada (opcional)</option>
+        {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+      </select>
+    </div>
+  );
+}
+
 export function App() {
   const loadingTaskIdRef = useRef(0);
   const pendingCount = useRef(0);
@@ -493,7 +510,7 @@ export function App() {
             <div className="info-grid">
               <article><h3>Acceso</h3><p>El acceso se limita a direcciones @telefonica.com. Cuando se envía un código por correo, el proveedor recibe la dirección para entregarlo.</p></article>
               <article><h3>Email protegido</h3><p>La base de datos no guarda el email en claro; usa un identificador HMAC. Esto es seudonimización, no anonimato absoluto. Las sesiones usan cookies HttpOnly.</p></article>
-              <article><h3>Datos compartidos</h3><p>Quienes publican ven tu puesto, categoría actual, categoría según funciones si la indicas y salario bruto anual. No se muestra tu email ni se pide tu nombre, pero la combinación de datos podría identificarte. No incluyas nombres ni contactos en el puesto.</p></article>
+              <article><h3>Datos compartidos</h3><p>Quienes publican ven tu puesto, categoría actual, categoría según responsabilidades si la indicas y salario bruto anual. No se muestra tu email ni se pide tu nombre, pero la combinación de datos podría identificarte. No incluyas nombres ni contactos en el puesto.</p></article>
               <article><h3>Edición y sesión</h3><p>Puedes editar lo que has publicado. Cerrar sesión no retira tu publicación.</p></article>
             </div>
           </div>
@@ -521,7 +538,7 @@ export function App() {
             <p className="privacy-warning wide">Quienes también hayan publicado podrán ver los datos de este formulario, pero no tu email. No incluyas tu nombre ni datos de contacto: la información compartida podría identificarte.</p>
             <label className="required-field"><RequiredText>Puesto</RequiredText><input maxLength={80} value={salary.role} onChange={(event) => updateSalary("role", event.target.value)} required /></label>
             <label className="required-field"><RequiredText>Categoría actual</RequiredText><select value={salary.category} onChange={(event) => updateSalary("category", event.target.value)} required><option value="" disabled>Selecciona categoría</option>{config.supported_categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
-            <label>Categoría según tus funciones<span className="subtext">Opcional. Selecciona la categoría que consideras que corresponde al trabajo que realizas, aunque sea distinta de la asignada por la empresa.</span><select aria-label="Categoría según tus funciones" value={salary.functional_category} onChange={(event) => updateSalary("functional_category", event.target.value)}><option value="">No indicado</option>{config.supported_categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
+            <ResponsibilitiesCategoryField categories={config.supported_categories} value={salary.functional_category} onChange={(value) => updateSalary("functional_category", value)} />
             <label className="required-field"><RequiredText>Salario bruto anual</RequiredText><span className="subtext">Minimo: {formatCurrency(config.min_gross_salary)}</span><input type="number" min="0" step="0.01" value={salary.gross_salary} onChange={(event) => updateSalary("gross_salary", event.target.value)} required /></label>
             <label className="checkbox-label wide"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required />He leído el aviso y acepto compartir estos datos con quienes publiquen su salario.</label>
             <div className="actions"><button type="submit" className="button primary" disabled={saving || isBusy}>{saving ? "Guardando..." : "Guardar y ver listado"}</button><button type="button" className="button ghost" onClick={logout} disabled={isBusy}>Salir</button></div>
@@ -544,7 +561,7 @@ export function App() {
                     <th scope="col">Puesto</th>
                     <th scope="col" className="salary-list-amount">Salario bruto anual</th>
                     <th scope="col" className="salary-list-category">Categoría actual</th>
-                    <th scope="col" className="salary-list-category">Categoría según funciones</th>
+                    <th scope="col" className="salary-list-category">Categoría según responsabilidades</th>
                   </tr></thead>
                   <tbody>{list.map((item, index) => <tr key={index}>
                     <td>{item.role}</td>
