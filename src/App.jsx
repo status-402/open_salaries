@@ -45,6 +45,7 @@ export function App() {
   const sessionNeedsRestore = useRef(false);
   const [initialized, setInitialized] = useState(false);
   const [step, setStep] = useState("login");
+  const [expandedView, setExpandedView] = useState(null);
   const [config, setConfig] = useState(defaultConfig);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -389,6 +390,7 @@ export function App() {
 
   function clearSession() {
     setStep("login");
+    setExpandedView(null);
     sessionNeedsRestore.current = false;
     setCode("");
     setEmail("");
@@ -416,7 +418,8 @@ export function App() {
   const firstVisibleResult = salaryPage.total === 0 ? 0 : (salaryPage.page - 1) * salaryPage.page_size + 1;
   const lastVisibleResult = Math.min(salaryPage.page * salaryPage.page_size, salaryPage.total);
   const maxMetricAverage = metrics.reduce((maxValue, item) => Math.max(maxValue, Number(item.average_gross_salary)), 0);
-  const isWideView = step === "list" || step === "metrics";
+  const canExpandView = step === "list" || step === "metrics";
+  const isWideView = canExpandView && expandedView === step;
   const isDemo = config.auth_mode !== "email";
   const canBrowse = authenticated && hasPublishedSalary;
   const navigation = [
@@ -454,6 +457,13 @@ export function App() {
             <button type="button" key={key} className={step === key ? "active" : ""} aria-current={step === key ? "page" : undefined} disabled={!enabled || (key !== "about" && isBusy)} onClick={() => { if (step !== key) action(); }}>{label}</button>
           ))}
         </nav>
+        {canExpandView && (
+          <div className="view-layout-actions">
+            <button type="button" className="button secondary" onClick={() => setExpandedView(isWideView ? null : step)}>
+              {isWideView ? "Volver al tamaño normal" : "Ampliar a pantalla completa"}
+            </button>
+          </div>
+        )}
 
         {isBusy && <p className="loading" role="status" aria-live="polite"><span className="spinner" aria-hidden="true" />{busyMessage}</p>}
         {apiIssue && <div className="state-card api-status" role="alert"><h2>API no disponible</h2><p>{apiIssue}</p><p>La web sigue disponible. Tus datos del formulario se conservan mientras mantengas esta página abierta.</p><button className="button secondary" type="button" disabled={isBusy} onClick={connect}>Reintentar conexión</button></div>}

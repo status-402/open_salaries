@@ -104,6 +104,12 @@ h1 {
   margin-bottom: 18px;
 }
 
+.view-layout-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+
 .tabs span, .tabs button {
   padding: 8px 12px;
   border-radius: 999px;

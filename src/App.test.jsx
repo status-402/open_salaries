@@ -96,6 +96,12 @@ describe("Open Salaries", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /He leído el aviso/ }));
     fireEvent.click(btn("Guardar y ver listado"));
     expect(await screen.findByRole("cell", { name: "Gerente" })).toBeVisible();
+    expect(screen.getByRole("main")).not.toHaveClass("wide-view");
+    expect(screen.getByRole("heading", { name: "Open Salaries" })).toBeVisible();
+    fireEvent.click(btn("Ampliar a pantalla completa"));
+    expect(screen.getByRole("main")).toHaveClass("wide-view");
+    expect(screen.queryByRole("heading", { name: "Open Salaries" })).not.toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Gerente" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /^(Editar mi salario|Ver metricas)$/ })).not.toBeInTheDocument();
     expect(saved).toEqual({ ...publication, consent_version: "v2" });
     expect(screen.getAllByRole("columnheader").map((el) => el.textContent)).toEqual(["Puesto", "Categoría actual", "Categoría según funciones", "Salario bruto anual"]);
@@ -103,6 +109,11 @@ describe("Open Salaries", () => {
     expect(screen.queryByRole("button", { name: "Salir" })).not.toBeInTheDocument();
     fireEvent.click(btn("Métricas"));
     await screen.findByRole("heading", { name: "Salario medio por categoria" });
+    expect(screen.getByRole("main")).not.toHaveClass("wide-view");
+    fireEvent.click(btn("Ampliar a pantalla completa"));
+    expect(screen.getByRole("main")).toHaveClass("wide-view");
+    fireEvent.click(btn("Volver al tamaño normal"));
+    expect(screen.getByRole("main")).not.toHaveClass("wide-view");
     expect(screen.queryByRole("button", { name: /^(Editar mi salario|Volver al listado)$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Salir" })).not.toBeInTheDocument();
     fireEvent.click(btn("Privacidad"));
