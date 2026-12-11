@@ -45,7 +45,6 @@ export function App() {
   const sessionNeedsRestore = useRef(false);
   const [initialized, setInitialized] = useState(false);
   const [step, setStep] = useState("login");
-  const [returnStep, setReturnStep] = useState("login");
   const [config, setConfig] = useState(defaultConfig);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -159,7 +158,6 @@ export function App() {
   async function restoreSession() {
     await loadMySalary("Restaurando sesion...");
     setStep((current) => current === "about" ? current : "salary");
-    setReturnStep("salary");
   }
 
   function buildSalariesSearchPath(nextPage, nextFilters, nextPageSize) {
@@ -174,7 +172,6 @@ export function App() {
   }
 
   function showDataView(view) {
-    setReturnStep(view);
     setStep((current) => current === "about" && step !== "about" ? current : view);
   }
 
@@ -393,7 +390,6 @@ export function App() {
   function clearSession() {
     setStep("login");
     sessionNeedsRestore.current = false;
-    setReturnStep("login");
     setCode("");
     setEmail("");
     setChallengeId("");
@@ -413,7 +409,6 @@ export function App() {
   }
 
   function showAboutPage() {
-    setReturnStep(step === "about" ? returnStep : step);
     setStep("about");
   }
 
@@ -467,9 +462,6 @@ export function App() {
 
         {step === "about" && (
           <div className="view-stack">
-            {authenticated && <div className="actions top-actions">
-              <button type="button" className="button secondary" onClick={() => setStep(returnStep)}>Volver</button>
-            </div>}
             <header className="section-header">
               <h2>Como funciona y privacidad</h2>
               <p>Publica solo datos que quieras compartir con todas las personas que tambien hayan publicado su salario.</p>
@@ -514,7 +506,6 @@ export function App() {
 
         {step === "list" && (
           <div className="view-stack">
-            <div className="actions top-actions"><button className="button secondary" onClick={() => loadMetrics()} disabled={isBusy}>Ver metricas</button></div>
             <div className="filters" aria-label="Filtros del listado">
               <label>Categoría actual<select value={filters.category} onChange={(event) => updateFilter("category", event.target.value)} disabled={isBusy}><option value="">Todas</option>{filterOptions.categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
               <label>Puesto<select value={filters.role} onChange={(event) => updateFilter("role", event.target.value)} disabled={isBusy}><option value="">Todos</option>{filterOptions.roles.map((role) => <option key={role} value={role}>{role}</option>)}</select></label>
@@ -532,7 +523,6 @@ export function App() {
 
         {step === "metrics" && (
           <div className="view-stack">
-            <div className="actions top-actions"><button className="button secondary" onClick={() => loadSalaries()} disabled={isBusy}>Volver al listado</button></div>
             <header className="section-header"><h2>Salario medio por categoria</h2><p>Salario bruto anual por categoría actual. Solo se muestran categorías con al menos {config.metrics_min_group_size} publicaciones. Percentil: P{config.metrics_percentile}. Importes redondeados a centenas.</p></header>
             {metricsError && <div className="state-card error-card" role="alert"><h2>No se pudieron cargar las metricas</h2><p>{metricsError}</p><button type="button" className="button primary" onClick={() => loadMetrics()} disabled={isBusy}>Reintentar</button></div>}
             {!metricsError && metrics.length === 0 && <p className="empty-state">Todavía no hay ninguna categoría que alcance el umbral mínimo.</p>}

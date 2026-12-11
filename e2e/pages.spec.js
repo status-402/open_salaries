@@ -120,7 +120,7 @@ test("login, salary, list, metrics and logout work against an independent API", 
   await page.getByRole("button", { name: "Guardar y ver listado" }).click();
   await expect(page.getByRole("cell", { name: "Tester" })).toBeVisible();
   await expect(page.getByRole("button", { name: /CSV/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "Ver metricas" }).click();
+  await page.getByRole("button", { name: "Métricas", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Salario medio por categoria" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Salir", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Salario", exact: true }).click();
