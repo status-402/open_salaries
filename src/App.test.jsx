@@ -70,6 +70,7 @@ describe("Open Salaries", () => {
     change("Codigo de 6 digitos", "741852");
     fireEvent.click(btn("Verificar"));
     expect(await screen.findByLabelText("Puesto")).toBeVisible();
+    expect(screen.queryByText(/Puedes (publicar|editar) tu salario/)).not.toBeInTheDocument();
     expect(btn("Listado")).toBeDisabled();
     expect(btn("Métricas")).toBeDisabled();
     const banner = screen.getByRole("complementary", { name: "Aviso de demostración" });
@@ -139,5 +140,28 @@ describe("Open Salaries", () => {
     expect(await screen.findByLabelText("Puesto")).toHaveValue("Gerente");
     expect(btn("Listado")).toBeEnabled();
     expect(screen.queryByRole("complementary", { name: "Aviso de demostración" })).not.toBeInTheDocument();
+  });
+
+  it("keeps salary validation errors out of privacy, listing and metrics", async () => {
+    setup({ initial: publication, handler: (path) => {
+      if (path === "/salaries/search") return json({ items: [publication], total: 1, page: 1, page_size: 25, total_pages: 1 });
+      if (path === "/metrics/average-by-category") return json([]);
+    } });
+    await screen.findByLabelText("Puesto");
+    change(/Salario bruto anual/, "1000");
+    fireEvent.click(screen.getByRole("checkbox", { name: /He leído el aviso/ }));
+    fireEvent.click(btn("Guardar y ver listado"));
+    const salaryError = /El salario bruto anual minimo/;
+    expect(screen.getByText(salaryError)).toBeVisible();
+    fireEvent.click(btn("Privacidad"));
+    expect(screen.queryByText(salaryError)).not.toBeInTheDocument();
+    fireEvent.click(btn("Listado"));
+    await screen.findByRole("cell", { name: "Gerente" });
+    expect(screen.queryByText(salaryError)).not.toBeInTheDocument();
+    fireEvent.click(btn("Métricas"));
+    await screen.findByRole("heading", { name: "Salario medio por categoria" });
+    expect(screen.queryByText(salaryError)).not.toBeInTheDocument();
+    fireEvent.click(btn("Salario"));
+    expect(screen.getByText(salaryError)).toBeVisible();
   });
 });

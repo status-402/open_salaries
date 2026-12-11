@@ -59,31 +59,37 @@ export function App() {
   const [pageSize, setPageSize] = useState(defaultPageSize);
   const [metrics, setMetrics] = useState([]);
   const [filters, setFilters] = useState(emptyFilters);
-  const [status, setStatus] = useState("");
-  const [error, setError] = useState("");
+  const [status, setScopedStatus] = useState(null);
+  const [error, setScopedError] = useState(null);
   const [listError, setListError] = useState("");
   const [metricsError, setMetricsError] = useState("");
-  const [apiIssue, setApiIssue] = useState("");
+  const [apiIssue, setScopedApiIssue] = useState(null);
   const [loadingTasks, setLoadingTasks] = useState([]);
   const [saving, setSaving] = useState(false);
 
-  const busyMessage = loadingTasks.at(-1)?.message ?? "";
+  const busyMessage = loadingTasks.findLast((task) => task.view === step)?.message;
   const isBusy = loadingTasks.length > 0;
+
+  function setStatus(message, view = step) {
+    setScopedStatus(message ? { message, view } : null);
+  }
+
+  function setError(message, view = step) {
+    setScopedError(message ? { message, view } : null);
+  }
+
+  function setApiIssue(message) {
+    setScopedApiIssue((current) => message ? { message, view: step } : current?.view === step ? null : current);
+  }
 
   async function withApiLoading(message, task) {
     const id = loadingTaskIdRef.current + 1;
     loadingTaskIdRef.current = id;
     pendingCount.current += 1;
-    setLoadingTasks((current) => [...current, { id, message }]);
+    setLoadingTasks((current) => [...current, { id, message, view: step }]);
 
     try {
-      const result = await task();
-      return result;
-    } catch (err) {
-      if (isApiUnavailableError(err)) {
-        setApiIssue(err.message);
-      }
-      throw err;
+      return await task();
     } finally {
       pendingCount.current -= 1;
       setLoadingTasks((current) => current.filter((item) => item.id !== id));
@@ -101,13 +107,13 @@ export function App() {
   function handleApiError(err) {
     if (err.status === 401 && authenticated) {
       clearSession();
-      setError("La sesión ha caducado. Vuelve a entrar.");
+      setError("La sesión ha caducado. Vuelve a entrar.", "login");
       return;
     }
     if (err.status === 429) {
       setError("");
       setStatus("");
-      setStep("rateLimited");
+      showDataView("rateLimited");
       return;
     }
     if (isApiUnavailableError(err)) {
@@ -252,7 +258,7 @@ export function App() {
     const result = await api("/auth/request-code", { method: "POST", body: JSON.stringify({ email: address }) }, "Solicitando código...");
     setChallengeId(result?.challenge_id ?? "");
     setCode("");
-    if (config.auth_mode === "email") setStatus("Código enviado. Revisa tu correo.");
+    if (config.auth_mode === "email") setStatus("Código enviado. Revisa tu correo.", "verify");
     showDataView("verify");
   }
 
@@ -261,7 +267,7 @@ export function App() {
     if (pendingCount.current) return;
     setError("");
     await withApiLoading("Verificando codigo...", async () => {
-      const data = await api("/auth/verify-code", { method: "POST", body: JSON.stringify({ email, code, ...(challengeId ? { challenge_id: challengeId } : {}) }) }, "Verificando codigo...");
+      await api("/auth/verify-code", { method: "POST", body: JSON.stringify({ email, code, ...(challengeId ? { challenge_id: challengeId } : {}) }) }, "Verificando codigo...");
       sessionNeedsRestore.current = true;
       try { await loadMySalary(); } catch (err) {
         if (err.status === 401) {
@@ -273,7 +279,7 @@ export function App() {
       setEmail("");
       setCode("");
       setChallengeId("");
-      setStatus(data.has_salary ? "Puedes editar tu salario." : "Puedes publicar tu salario.");
+      setStatus("");
       showDataView("salary");
     });
   }
@@ -390,7 +396,7 @@ export function App() {
   }
 
   function clearSession() {
-    setStep("login");
+    setStep((current) => current === "about" ? current : "login");
     setIsDataViewExpanded(false);
     sessionNeedsRestore.current = false;
     setCode("");
@@ -407,6 +413,7 @@ export function App() {
     setFilters(emptyFilters);
     setStatus("");
     setError("");
+    setScopedApiIssue(null);
     setListError("");
     setMetricsError("");
   }
@@ -469,10 +476,10 @@ export function App() {
           </div>
         )}
 
-        {isBusy && <p className="loading" role="status" aria-live="polite"><span className="spinner" aria-hidden="true" />{busyMessage}</p>}
-        {apiIssue && <div className="state-card api-status" role="alert"><h2>API no disponible</h2><p>{apiIssue}</p><p>La web sigue disponible. Tus datos del formulario se conservan mientras mantengas esta página abierta.</p><button className="button secondary" type="button" disabled={isBusy} onClick={connect}>Reintentar conexión</button></div>}
-        {status && <p className="notice">{status}</p>}
-        {error && <p className="error" role="alert">{error}</p>}
+        {busyMessage && <p className="loading" role="status" aria-live="polite"><span className="spinner" aria-hidden="true" />{busyMessage}</p>}
+        {apiIssue?.view === step && <div className="state-card api-status" role="alert"><h2>API no disponible</h2><p>{apiIssue.message}</p><p>La web sigue disponible. Tus datos del formulario se conservan mientras mantengas esta página abierta.</p><button className="button secondary" type="button" disabled={isBusy} onClick={connect}>Reintentar conexión</button></div>}
+        {status?.view === step && <p className="notice">{status.message}</p>}
+        {error?.view === step && <p className="error" role="alert">{error.message}</p>}
 
         {step === "about" && (
           <div className="view-stack">
