@@ -526,7 +526,24 @@ export function App() {
             <p className="result-count">Mostrando {firstVisibleResult}-{lastVisibleResult} de {salaryPage.total} registros filtrados.</p>
             {listError && <div className="state-card error-card" role="alert"><h2>No se pudo cargar el listado</h2><p>{listError}</p><button type="button" className="button primary" onClick={() => loadSalaries(1, filters, pageSize)} disabled={isBusy}>Reintentar</button></div>}
             {!listError && salaryPage.total === 0 && <p className="empty-state">No hay salarios que coincidan con los filtros actuales.</p>}
-            {!listError && salaryPage.total > 0 && <div className="table-wrap"><table><thead><tr><th>Puesto</th><th>Categoría actual</th><th>Categoría según funciones</th><th>Salario bruto anual</th></tr></thead><tbody>{list.map((item, index) => <tr key={index}><td>{item.role}</td><td>{item.category}</td><td>{item.functional_category ?? "No indicada"}</td><td>{formatCurrency(item.gross_salary)}</td></tr>)}</tbody></table></div>}
+            {!listError && salaryPage.total > 0 && (
+              <div className="table-wrap">
+                <table className="salary-list-table">
+                  <thead><tr>
+                    <th scope="col">Puesto</th>
+                    <th scope="col" className="salary-list-amount">Salario bruto anual</th>
+                    <th scope="col" className="salary-list-category">Categoría actual</th>
+                    <th scope="col" className="salary-list-category">Categoría según funciones</th>
+                  </tr></thead>
+                  <tbody>{list.map((item, index) => <tr key={index}>
+                    <td>{item.role}</td>
+                    <td className="salary-list-amount">{formatCurrency(item.gross_salary)}</td>
+                    <td className="salary-list-category">{item.category}</td>
+                    <td className="salary-list-category">{item.functional_category ?? "No indicada"}</td>
+                  </tr>)}</tbody>
+                </table>
+              </div>
+            )}
             <div className="pagination">
               <label>Resultados por pagina<select value={pageSize} onChange={(event) => updatePageSize(event.target.value)} disabled={isBusy}>{pageSizeOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
               <div className="page-controls" aria-label="Paginacion del listado"><button type="button" className="button secondary" onClick={() => changePage(salaryPage.page - 1)} disabled={isBusy || salaryPage.page <= 1}>Anterior</button><span>Pagina {salaryPage.page} de {salaryPage.total_pages}</span><button type="button" className="button secondary" onClick={() => changePage(salaryPage.page + 1)} disabled={isBusy || salaryPage.page >= salaryPage.total_pages}>Siguiente</button></div>

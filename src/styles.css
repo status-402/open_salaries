@@ -433,6 +433,24 @@ table {
   background: #07142b;
 }
 
+.salary-list-table {
+  table-layout: fixed;
+  min-width: 32rem;
+  overflow-wrap: anywhere;
+}
+
+.salary-list-table th.salary-list-amount {
+  width: 9.5rem;
+}
+
+.salary-list-table th.salary-list-category {
+  width: 7rem;
+}
+
+.salary-list-table .salary-list-category {
+  padding-inline: 8px;
+}
+
 th,
 td {
   padding: 13px 15px;
@@ -451,7 +469,8 @@ td {
   color: #e8f0ff;
 }
 
-td:last-child {
+table:not(.salary-list-table) td:last-child,
+.salary-list-table td.salary-list-amount {
   font-weight: 900;
 }
 
