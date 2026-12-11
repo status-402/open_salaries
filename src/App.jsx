@@ -45,7 +45,7 @@ export function App() {
   const sessionNeedsRestore = useRef(false);
   const [initialized, setInitialized] = useState(false);
   const [step, setStep] = useState("login");
-  const [expandedView, setExpandedView] = useState(null);
+  const [isDataViewExpanded, setIsDataViewExpanded] = useState(false);
   const [config, setConfig] = useState(defaultConfig);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -390,7 +390,7 @@ export function App() {
 
   function clearSession() {
     setStep("login");
-    setExpandedView(null);
+    setIsDataViewExpanded(false);
     sessionNeedsRestore.current = false;
     setCode("");
     setEmail("");
@@ -419,7 +419,7 @@ export function App() {
   const lastVisibleResult = Math.min(salaryPage.page * salaryPage.page_size, salaryPage.total);
   const maxMetricAverage = metrics.reduce((maxValue, item) => Math.max(maxValue, Number(item.average_gross_salary)), 0);
   const canExpandView = step === "list" || step === "metrics";
-  const isWideView = canExpandView && expandedView === step;
+  const isWideView = canExpandView && isDataViewExpanded;
   const layoutAction = isWideView ? "Volver al tamaño normal" : "Ampliar a pantalla completa";
   const isDemo = config.auth_mode !== "email";
   const canBrowse = authenticated && hasPublishedSalary;
@@ -460,7 +460,7 @@ export function App() {
         </nav>
         {canExpandView && (
           <div className="view-layout-actions">
-            <button type="button" className="button secondary view-layout-toggle" aria-label={layoutAction} title={layoutAction} onClick={() => setExpandedView(isWideView ? null : step)}>
+            <button type="button" className="button secondary view-layout-toggle" aria-label={layoutAction} title={layoutAction} onClick={() => setIsDataViewExpanded((expanded) => !expanded)}>
               <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d={isWideView ? "M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6" : "M9 3H3v6m12-6h6v6M9 21H3v-6m12 6h6v-6"} />
               </svg>

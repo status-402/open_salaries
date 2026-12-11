@@ -109,13 +109,14 @@ describe("Open Salaries", () => {
     expect(screen.queryByRole("button", { name: "Salir" })).not.toBeInTheDocument();
     fireEvent.click(btn("Métricas"));
     await screen.findByRole("heading", { name: "Salario medio por categoria" });
-    expect(screen.getByRole("main")).not.toHaveClass("wide-view");
-    fireEvent.click(btn("Ampliar a pantalla completa"));
     expect(screen.getByRole("main")).toHaveClass("wide-view");
     fireEvent.click(btn("Volver al tamaño normal"));
     expect(screen.getByRole("main")).not.toHaveClass("wide-view");
     expect(screen.queryByRole("button", { name: /^(Editar mi salario|Volver al listado)$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Salir" })).not.toBeInTheDocument();
+    fireEvent.click(btn("Listado"));
+    await screen.findByRole("cell", { name: "Gerente" });
+    expect(screen.getByRole("main")).not.toHaveClass("wide-view");
     fireEvent.click(btn("Privacidad"));
     expect(screen.queryByRole("button", { name: /^(Email|Salir|Volver)$/ })).not.toBeInTheDocument();
     fireEvent.click(btn("Salario"));
