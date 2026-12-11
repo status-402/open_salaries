@@ -123,6 +123,8 @@ describe("Open Salaries", () => {
     fireEvent.click(btn("Privacidad"));
     expect(screen.queryByRole("button", { name: /^(Email|Salir|Volver)$/ })).not.toBeInTheDocument();
     fireEvent.click(btn("Salario"));
+    expect(screen.queryByRole("button", { name: "Ver listado", exact: true })).not.toBeInTheDocument();
+    expect(btn("Guardar y ver listado")).toBeEnabled();
     fireEvent.click(btn("Salir"));
     expect(await screen.findByLabelText("Email corporativo")).toHaveValue("");
     expect(btn("Listado")).toBeDisabled();
