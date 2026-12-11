@@ -32,9 +32,11 @@ describe("Open Salaries", () => {
     await screen.findByRole("heading", { name: "API no disponible" });
     change("Email corporativo", "prueba@telefonica.com");
     expect(btn("Enviar codigo")).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Como funciona y privacidad" })).not.toBeInTheDocument();
     fireEvent.click(btn("Privacidad"));
     expect(screen.getByRole("heading", { name: "Como funciona y privacidad" })).toBeVisible();
-    fireEvent.click(btn("Volver"));
+    expect(screen.queryByRole("button", { name: "Salir" })).not.toBeInTheDocument();
+    fireEvent.click(btn("Email"));
     online = true;
     fireEvent.click(btn("Reintentar conexión"));
     await waitFor(() => expect(btn("Enviar codigo")).toBeEnabled());
@@ -97,8 +99,13 @@ describe("Open Salaries", () => {
     expect(saved).toEqual({ ...publication, consent_version: "v2" });
     expect(screen.getAllByRole("columnheader").map((el) => el.textContent)).toEqual(["Puesto", "Categoría actual", "Categoría según funciones", "Salario bruto anual"]);
     expect(screen.queryByRole("button", { name: /CSV|Eliminar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Salir" })).not.toBeInTheDocument();
     fireEvent.click(btn("Métricas"));
     await screen.findByRole("heading", { name: "Salario medio por categoria" });
+    expect(screen.queryByRole("button", { name: "Salir" })).not.toBeInTheDocument();
+    fireEvent.click(btn("Privacidad"));
+    expect(screen.queryByRole("button", { name: /^(Email|Salir)$/ })).not.toBeInTheDocument();
+    fireEvent.click(btn("Salario"));
     fireEvent.click(btn("Salir"));
     expect(await screen.findByLabelText("Email corporativo")).toHaveValue("");
     expect(btn("Listado")).toBeDisabled();

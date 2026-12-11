@@ -445,14 +445,21 @@ export function App() {
 
       <section className="mistica-panel">
         <nav className="tabs" aria-label="Estado del flujo">
-          <span className={step === "login" ? "active" : ""} aria-current={step === "login" ? "step" : undefined}>Email</span>
+          {step === "about" && !authenticated ? (
+            <button type="button" disabled={isBusy} onClick={() => {
+              setCode("");
+              setChallengeId("");
+              setError("");
+              setStatus("");
+              setStep("login");
+            }}>Email</button>
+          ) : <span className={step === "login" ? "active" : ""} aria-current={step === "login" ? "step" : undefined}>Email</span>}
           <span className={step === "verify" ? "active" : ""} aria-current={step === "verify" ? "step" : undefined}>Código</span>
           {navigation.map(([key, label, enabled, action]) => (
             <button type="button" key={key} className={step === key ? "active" : ""} aria-current={step === key ? "page" : undefined} disabled={!enabled || (key !== "about" && isBusy)} onClick={() => { if (step !== key) action(); }}>{label}</button>
           ))}
         </nav>
 
-        {step !== "about" && <button type="button" className="button ghost info-link" onClick={showAboutPage}>Como funciona y privacidad</button>}
         {isBusy && <p className="loading" role="status" aria-live="polite"><span className="spinner" aria-hidden="true" />{busyMessage}</p>}
         {apiIssue && <div className="state-card api-status" role="alert"><h2>API no disponible</h2><p>{apiIssue}</p><p>La web sigue disponible. Tus datos del formulario se conservan mientras mantengas esta página abierta.</p><button className="button secondary" type="button" disabled={isBusy} onClick={connect}>Reintentar conexión</button></div>}
         {status && <p className="notice">{status}</p>}
@@ -460,10 +467,9 @@ export function App() {
 
         {step === "about" && (
           <div className="view-stack">
-            <div className="actions top-actions">
+            {authenticated && <div className="actions top-actions">
               <button type="button" className="button secondary" onClick={() => setStep(returnStep)}>Volver</button>
-              {authenticated && <button type="button" className="button ghost" onClick={logout} disabled={isBusy}>Salir</button>}
-            </div>
+            </div>}
             <header className="section-header">
               <h2>Como funciona y privacidad</h2>
               <p>Publica solo datos que quieras compartir con todas las personas que tambien hayan publicado su salario.</p>
@@ -508,7 +514,7 @@ export function App() {
 
         {step === "list" && (
           <div className="view-stack">
-            <div className="actions top-actions"><button className="button secondary" onClick={() => setStep("salary")} disabled={isBusy}>Editar mi salario</button><button className="button secondary" onClick={() => loadMetrics()} disabled={isBusy}>Ver metricas</button><button className="button ghost" onClick={logout} disabled={isBusy}>Salir</button></div>
+            <div className="actions top-actions"><button className="button secondary" onClick={() => setStep("salary")} disabled={isBusy}>Editar mi salario</button><button className="button secondary" onClick={() => loadMetrics()} disabled={isBusy}>Ver metricas</button></div>
             <div className="filters" aria-label="Filtros del listado">
               <label>Categoría actual<select value={filters.category} onChange={(event) => updateFilter("category", event.target.value)} disabled={isBusy}><option value="">Todas</option>{filterOptions.categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
               <label>Puesto<select value={filters.role} onChange={(event) => updateFilter("role", event.target.value)} disabled={isBusy}><option value="">Todos</option>{filterOptions.roles.map((role) => <option key={role} value={role}>{role}</option>)}</select></label>
@@ -526,7 +532,7 @@ export function App() {
 
         {step === "metrics" && (
           <div className="view-stack">
-            <div className="actions top-actions"><button className="button secondary" onClick={() => loadSalaries()} disabled={isBusy}>Volver al listado</button><button className="button secondary" onClick={() => setStep("salary")} disabled={isBusy}>Editar mi salario</button><button className="button ghost" onClick={logout} disabled={isBusy}>Salir</button></div>
+            <div className="actions top-actions"><button className="button secondary" onClick={() => loadSalaries()} disabled={isBusy}>Volver al listado</button><button className="button secondary" onClick={() => setStep("salary")} disabled={isBusy}>Editar mi salario</button></div>
             <header className="section-header"><h2>Salario medio por categoria</h2><p>Salario bruto anual por categoría actual. Solo se muestran categorías con al menos {config.metrics_min_group_size} publicaciones. Percentil: P{config.metrics_percentile}. Importes redondeados a centenas.</p></header>
             {metricsError && <div className="state-card error-card" role="alert"><h2>No se pudieron cargar las metricas</h2><p>{metricsError}</p><button type="button" className="button primary" onClick={() => loadMetrics()} disabled={isBusy}>Reintentar</button></div>}
             {!metricsError && metrics.length === 0 && <p className="empty-state">Todavía no hay ninguna categoría que alcance el umbral mínimo.</p>}

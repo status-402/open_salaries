@@ -21,8 +21,10 @@ test("static build renders under the repository path with no API configured", as
   await expect(page.getByRole("heading", { name: "Open Salaries" })).toBeVisible();
   await expect(page.getByText(/La API todavía no está configurada/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Enviar codigo" })).toBeDisabled();
-  await page.getByRole("button", { name: "Como funciona y privacidad" }).click();
+  await page.getByRole("button", { name: "Privacidad", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Como funciona y privacidad" })).toBeVisible();
+  await page.getByRole("button", { name: "Email", exact: true }).click();
+  await expect(page.getByLabel("Email corporativo")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Open Salaries" })).toBeVisible();
   expect(errors).toEqual([]);
@@ -120,6 +122,8 @@ test("login, salary, list, metrics and logout work against an independent API", 
   await expect(page.getByRole("button", { name: /CSV/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Ver metricas" }).click();
   await expect(page.getByRole("heading", { name: "Salario medio por categoria" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Salir", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Salario", exact: true }).click();
   await page.getByRole("button", { name: "Salir", exact: true }).click();
   await expect(page.getByLabel("Email corporativo")).toBeVisible();
   expect(mutations).toEqual(["/auth/request-code", "/auth/verify-code", "/me/salary", "/auth/logout"]);
