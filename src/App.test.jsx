@@ -66,7 +66,7 @@ describe("Open Salaries", () => {
     change("Email corporativo", "inventada@TELEFONICA.COM");
     fireEvent.click(btn("Enviar codigo"));
     await screen.findByLabelText("Codigo de 6 digitos");
-    expect(screen.queryByText(/Código enviado/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Revisa tu bandeja de entrada/)).not.toBeInTheDocument();
     change("Codigo de 6 digitos", "741852");
     fireEvent.click(btn("Verificar"));
     expect(await screen.findByLabelText("Puesto")).toBeVisible();
@@ -140,6 +140,27 @@ describe("Open Salaries", () => {
     expect(await screen.findByLabelText("Puesto")).toHaveValue("Gerente");
     expect(btn("Listado")).toBeEnabled();
     expect(screen.queryByRole("complementary", { name: "Aviso de demostración" })).not.toBeInTheDocument();
+  });
+
+  it("confirms email delivery only on the code screen after a successful request", async () => {
+    let deliveryAvailable = false;
+    setup({ appConfig: { ...config, auth_mode: "email" }, handler: (path) => {
+      if (path === "/auth/request-code") return deliveryAvailable
+        ? json({ challenge_id: "challenge" }, 202)
+        : json({ detail: "No se pudo enviar el correo." }, 400);
+    } });
+    await waitFor(() => expect(btn("Enviar codigo")).toBeEnabled());
+    change("Email corporativo", "prueba@telefonica.com");
+    fireEvent.click(btn("Enviar codigo"));
+    expect(await screen.findByText("No se pudo enviar el correo.")).toBeVisible();
+    const confirmation = /Revisa tu bandeja de entrada/;
+    expect(screen.queryByText(confirmation)).not.toBeInTheDocument();
+    deliveryAvailable = true;
+    fireEvent.click(btn("Enviar codigo"));
+    await screen.findByLabelText("Codigo de 6 digitos");
+    expect(screen.getByText(confirmation)).toBeVisible();
+    fireEvent.click(btn("Privacidad"));
+    expect(screen.queryByText(confirmation)).not.toBeInTheDocument();
   });
 
   it("keeps salary validation errors out of privacy, listing and metrics", async () => {
