@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const config = {
   supported_companies: ["TID"], supported_categories: ["A2"], min_gross_salary: 12000,
-  gender_field_enabled: false, metrics_min_group_size: 3, metrics_percentile: 50,
+  gender_field_enabled: false, metrics_min_group_size: 3, metrics_percentile: 50, consent_version: "v3",
 };
 const entry = { role: "Tester", category: "A2", functional_category: null, gross_salary: 60000 };
 const salaryPage = { items: [entry], total: 1, page: 1, page_size: 25, total_pages: 1, filter_options: { companies: ["TID"], categories: ["A2"], teams: [], roles: [] } };
@@ -101,7 +101,10 @@ test("login, salary, list, metrics and logout work against an independent API", 
     if (path === "/auth/logout") { authenticated = false; return json(route, { message: "Sesión cerrada" }); }
     if (!authenticated) return json(route, { detail: "No autenticado" }, 401);
     if (path === "/me/salary") {
-      if (request.method() === "PUT") salary = request.postDataJSON();
+      if (request.method() === "PUT") {
+        salary = request.postDataJSON();
+        expect(salary.consent_accepted).toBe(true);
+      }
       return json(route, salary);
     }
     if (path === "/salaries/search") return json(route, salaryPage);
@@ -117,6 +120,7 @@ test("login, salary, list, metrics and logout work against an independent API", 
   await page.getByLabel("Puesto").fill("Tester");
   await page.getByLabel("Categoría actual").selectOption("A2");
   await page.getByLabel(/Salario bruto anual/).fill("60000");
+  await page.getByRole("checkbox", { name: /He leído el aviso/ }).check();
   await page.getByRole("button", { name: "Guardar y ver listado" }).click();
   await expect(page.getByRole("cell", { name: "Tester" })).toBeVisible();
   await expect(page.getByRole("button", { name: /CSV/ })).toHaveCount(0);

@@ -103,7 +103,7 @@ describe("Open Salaries", () => {
     expect(screen.queryByRole("heading", { name: "Open Salaries" })).not.toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Gerente" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /^(Editar mi salario|Ver metricas)$/ })).not.toBeInTheDocument();
-    expect(saved).toEqual({ ...publication, consent_version: "v2" });
+    expect(saved).toEqual({ ...publication, consent_version: "v2", consent_accepted: true });
     expect(screen.getAllByRole("columnheader").map((el) => el.textContent)).toEqual(["Puesto", "Salario bruto anual", "Categoría actual", "Categoría según funciones"]);
     const cells = screen.getAllByRole("cell");
     expect(cells[1]).toHaveTextContent(/60[.\s]?000,00\s*€/);

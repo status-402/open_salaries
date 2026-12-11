@@ -125,7 +125,8 @@ export function App() {
       functional_category: currentSalary.functional_category || null,
       gross_salary: Number(currentSalary.gross_salary),
     };
-    if (config.consent_version) payload.consent_version = consent ? config.consent_version : "";
+    payload.consent_accepted = consent;
+    payload.consent_version = config.consent_version;
     return payload;
   }
 
@@ -281,7 +282,7 @@ export function App() {
     event.preventDefault();
     if (pendingCount.current) return;
     setError("");
-    if (config.consent_version && !consent) {
+    if (!consent || !config.consent_version) {
       setError("Debes aceptar la información de privacidad antes de guardar.");
       return;
     }
@@ -507,12 +508,12 @@ export function App() {
         {step === "salary" && (
           <form className="form grid" onSubmit={(event) => handleSaveSalary(event).catch(handleApiError)}>
             <p className="required-note wide"><span aria-hidden="true">*</span> Campos obligatorios</p>
-            <p className="notice wide">Tus datos serán visibles en claro para quienes también hayan publicado. Aunque no se muestre tu email ni se pida tu nombre, el puesto, las categorías y el salario podrían identificarte.</p>
+            <p className="privacy-warning wide">Quienes también hayan publicado podrán ver los datos de este formulario, pero no tu email. No incluyas tu nombre ni datos de contacto: la información compartida podría identificarte.</p>
             <label className="required-field"><RequiredText>Puesto</RequiredText><input maxLength={80} value={salary.role} onChange={(event) => updateSalary("role", event.target.value)} required /></label>
             <label className="required-field"><RequiredText>Categoría actual</RequiredText><select value={salary.category} onChange={(event) => updateSalary("category", event.target.value)} required><option value="" disabled>Selecciona categoría</option>{config.supported_categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
             <label>Categoría según tus funciones<span className="subtext">Opcional. Selecciona la categoría que consideras que corresponde al trabajo que realizas, aunque sea distinta de la asignada por la empresa.</span><select aria-label="Categoría según tus funciones" value={salary.functional_category} onChange={(event) => updateSalary("functional_category", event.target.value)}><option value="">No indicado</option>{config.supported_categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
             <label className="required-field"><RequiredText>Salario bruto anual</RequiredText><span className="subtext">Minimo: {formatCurrency(config.min_gross_salary)}</span><input type="number" min="0" step="0.01" value={salary.gross_salary} onChange={(event) => updateSalary("gross_salary", event.target.value)} required /></label>
-            {config.consent_version && <label className="checkbox-label wide"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required />He leído el aviso y acepto compartir estos datos con quienes publiquen su salario.</label>}
+            <label className="checkbox-label wide"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required />He leído el aviso y acepto compartir estos datos con quienes publiquen su salario.</label>
             <div className="actions"><button type="submit" className="button primary" disabled={saving || isBusy}>{saving ? "Guardando..." : "Guardar y ver listado"}</button><button type="button" className="button ghost" onClick={logout} disabled={isBusy}>Salir</button></div>
           </form>
         )}
