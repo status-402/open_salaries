@@ -4,7 +4,7 @@ const config = {
   supported_companies: ["TID"], supported_categories: ["A2"], min_gross_salary: 12000,
   gender_field_enabled: false, metrics_min_group_size: 3, metrics_percentile: 50,
 };
-const entry = { team: "Tester", internal_company: "TID", category: "A2", gross_salary: 60000, bonus_percentage: 10, total_compensation: 66000 };
+const entry = { role: "Tester", category: "A2", functional_category: null, gross_salary: 60000 };
 const salaryPage = { items: [entry], total: 1, page: 1, page_size: 25, total_pages: 1, filter_options: { companies: ["TID"], categories: ["A2"], teams: [], roles: [] } };
 const json = (route, data, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
 
@@ -84,7 +84,7 @@ test("HTML gateway errors leave the page visible", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Open Salaries" })).toBeVisible();
 });
 
-test("login, salary, list, metrics, export and logout work against an independent API", async ({ page }) => {
+test("login, salary, list, metrics and logout work against an independent API", async ({ page }) => {
   await configureApi(page);
   let authenticated = false;
   let salary = null;
@@ -103,24 +103,21 @@ test("login, salary, list, metrics, export and logout work against an independen
       return json(route, salary);
     }
     if (path === "/salaries/search") return json(route, salaryPage);
-    if (path === "/metrics/average-by-category") return json(route, [{ category: "A2", average_total_compensation: 66000, percentile_total_compensation: 66000, count: 3 }]);
+    if (path === "/metrics/average-by-category") return json(route, [{ category: "A2", average_gross_salary: 60000, percentile_gross_salary: 60000, count: 5 }]);
     return json(route, { status: "ok" });
   });
   await page.goto("./");
-  await page.getByLabel("Email corporativo").fill("persona@empresa.com");
+  await page.getByLabel("Email corporativo").fill("persona@telefonica.com");
   await page.getByRole("button", { name: "Enviar codigo" }).click();
   await page.getByLabel("Codigo de 6 digitos").fill("123456");
   await page.getByRole("button", { name: "Verificar", exact: true }).click();
   await expect(page.getByLabel(/Nombre visible/)).toHaveCount(0);
-  await page.getByLabel("Equipo").fill("Tester");
-  await page.getByLabel(/^Categoria/).selectOption("A2");
+  await page.getByLabel("Puesto").fill("Tester");
+  await page.getByLabel("Categoría actual").selectOption("A2");
   await page.getByLabel(/Salario bruto anual/).fill("60000");
-  await page.getByLabel("Bonus %").fill("10");
   await page.getByRole("button", { name: "Guardar y ver listado" }).click();
   await expect(page.getByRole("cell", { name: "Tester" })).toBeVisible();
-  const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Exportar CSV filtrado" }).click();
-  expect((await download).suggestedFilename()).toBe("open-salaries.csv");
+  await expect(page.getByRole("button", { name: /CSV/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Ver metricas" }).click();
   await expect(page.getByRole("heading", { name: "Salario medio por categoria" })).toBeVisible();
   await page.getByRole("button", { name: "Salir", exact: true }).click();

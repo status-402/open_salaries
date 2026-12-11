@@ -3,41 +3,24 @@ import React, { useEffect, useRef, useState } from "react";
 import { ApiUnavailableError, isApiUnavailableError, requestApi } from "./apiClient.js";
 
 const defaultConfig = {
-  supported_companies: ["TID"],
-  supported_categories: ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4", "C1", "C2"],
-  gender_field_enabled: false,
-  gender_options: ["hombre", "mujer", "otros"],
-  metrics_min_group_size: 3,
+  supported_categories: ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4", "C1", "C2", "Otros"],
+  allowed_email_domain: "telefonica.com",
+  metrics_min_group_size: 5,
   metrics_percentile: 50,
   min_gross_salary: 12000,
 };
 const emptySalary = {
-  internal_company: "",
-  team: "",
   role: "",
   category: "",
   functional_category: "",
   gross_salary: "",
-  bonus_percentage: "",
-  total_compensation: "",
-  has_never_had_out_of_cycle_review: false,
-  last_review_month: "",
-  last_review_raise_percentage: "",
-  is_external_personnel: false,
-  gender: "",
 };
-const emptyFilters = { company: "", category: "", team: "", role: "", external: "" };
-const emptyFilterValue = "__empty__";
+const emptyFilters = { category: "", role: "" };
 const defaultPageSize = 25;
 const pageSizeOptions = [10, 25, 50, 100];
 const defaultFilterOptions = {
-  companies: [],
   categories: [],
-  has_empty_category: false,
-  teams: [],
-  has_empty_team: false,
   roles: [],
-  has_empty_role: false,
 };
 const defaultSalaryPage = {
   items: [],
@@ -50,34 +33,6 @@ const defaultSalaryPage = {
 
 function formatCurrency(value) {
   return Number(value).toLocaleString("es-ES", { style: "currency", currency: "EUR" });
-}
-
-function formatPercentage(value) {
-  if (value === null || value === undefined || value === "") return "No indicado";
-  return `${Number(value).toLocaleString("es-ES", { maximumFractionDigits: 2 })}%`;
-}
-
-function formatOptional(value, fallback = "No indicado") {
-  return value || fallback;
-}
-
-function formatYesNo(value) {
-  return value ? "Si" : "No";
-}
-
-function csvEscape(value) {
-  const raw = value === null || value === undefined ? "" : String(value);
-  const text = /^[\s]*[=+@-]|^[\t\r\n]/.test(raw) ? `'${raw}` : raw;
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
-
-function getCurrentMonth() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-}
-
-function isFutureMonth(value) {
-  return value && value > getCurrentMonth();
 }
 
 function RequiredText({ children }) {
@@ -111,7 +66,6 @@ export function App() {
   const [apiIssue, setApiIssue] = useState("");
   const [loadingTasks, setLoadingTasks] = useState([]);
   const [saving, setSaving] = useState(false);
-  const [totalTouched, setTotalTouched] = useState(false);
 
   const busyMessage = loadingTasks.at(-1)?.message ?? "";
   const isBusy = loadingTasks.length > 0;
@@ -166,61 +120,31 @@ export function App() {
 
   function normalizeSalaryPayload(currentSalary) {
     const payload = {
-      internal_company: currentSalary.internal_company,
-      team: currentSalary.team || null,
-      role: currentSalary.role || null,
-      category: currentSalary.is_external_personnel ? null : currentSalary.category,
+      role: currentSalary.role.trim(),
+      category: currentSalary.category,
       functional_category: currentSalary.functional_category || null,
       gross_salary: Number(currentSalary.gross_salary),
-      bonus_percentage: Number(currentSalary.bonus_percentage),
-      total_compensation: Number(currentSalary.total_compensation),
-      has_never_had_out_of_cycle_review: Boolean(currentSalary.has_never_had_out_of_cycle_review),
-      last_review_month: currentSalary.has_never_had_out_of_cycle_review ? null : currentSalary.last_review_month || null,
-      last_review_raise_percentage:
-        currentSalary.has_never_had_out_of_cycle_review || currentSalary.last_review_raise_percentage === ""
-          ? null
-          : Number(currentSalary.last_review_raise_percentage),
-      is_external_personnel: Boolean(currentSalary.is_external_personnel),
     };
-    if (config.gender_field_enabled) payload.gender = currentSalary.gender || null;
     if (config.consent_version) payload.consent_version = consent ? config.consent_version : "";
     return payload;
   }
 
   function salaryFromApi(currentSalary) {
     return {
-      ...emptySalary,
-      ...currentSalary,
-      team: currentSalary.team ?? "",
       role: currentSalary.role ?? "",
       category: currentSalary.category ?? "",
       functional_category: currentSalary.functional_category ?? "",
       gross_salary: String(currentSalary.gross_salary),
-      bonus_percentage: String(currentSalary.bonus_percentage),
-      total_compensation: String(currentSalary.total_compensation),
-      has_never_had_out_of_cycle_review: Boolean(currentSalary.has_never_had_out_of_cycle_review),
-      last_review_month: currentSalary.last_review_month ?? "",
-      last_review_raise_percentage:
-        currentSalary.last_review_raise_percentage === null || currentSalary.last_review_raise_percentage === undefined
-          ? ""
-          : String(currentSalary.last_review_raise_percentage),
-      is_external_personnel: Boolean(currentSalary.is_external_personnel),
-      gender: currentSalary.gender ?? "",
     };
   }
 
   async function loadConfig() {
     const appConfig = await api("/config", {}, "Cargando configuracion...");
-    if (!appConfig || !Array.isArray(appConfig.supported_companies) || !appConfig.supported_companies.length ||
-        !appConfig.supported_companies.every((item) => typeof item === "string") ||
-        !Array.isArray(appConfig.supported_categories) || !appConfig.supported_categories.every((item) => typeof item === "string") ||
+    if (!appConfig || !Array.isArray(appConfig.supported_categories) || !appConfig.supported_categories.length || !appConfig.supported_categories.every((item) => typeof item === "string") ||
         !Number.isFinite(appConfig.min_gross_salary)) {
       throw new ApiUnavailableError("La configuración recibida de la API no es válida.", { code: "API_INVALID_RESPONSE" });
     }
-    setConfig(appConfig);
-    if (appConfig.supported_companies.length === 1) {
-      setSalary((current) => ({ ...current, internal_company: current.internal_company || appConfig.supported_companies[0] }));
-    }
+    setConfig({ ...defaultConfig, ...appConfig });
   }
 
   async function loadMySalary(message = "Cargando tu salario...") {
@@ -229,7 +153,6 @@ export function App() {
     setHasPublishedSalary(currentSalary !== null);
     if (currentSalary) {
       setSalary(salaryFromApi(currentSalary));
-      setTotalTouched(true);
     }
   }
 
@@ -241,11 +164,8 @@ export function App() {
 
   function buildSalariesSearchPath(nextPage, nextFilters, nextPageSize) {
     const params = new URLSearchParams({ page: String(nextPage), page_size: String(nextPageSize) });
-    if (nextFilters.company) params.set("internal_company", nextFilters.company);
     if (nextFilters.category) params.set("category", nextFilters.category);
-    if (nextFilters.team) params.set("team", nextFilters.team);
     if (nextFilters.role) params.set("role", nextFilters.role);
-    if (nextFilters.external) params.set("external", nextFilters.external);
     return `/salaries/search?${params.toString()}`;
   }
 
@@ -320,28 +240,20 @@ export function App() {
 
   useEffect(() => { connect(); }, []);
 
-  useEffect(() => {
-    if (totalTouched) return;
-    const gross = Number(salary.gross_salary);
-    const bonus = Number(salary.bonus_percentage);
-    if (!Number.isFinite(gross) || !Number.isFinite(bonus)) return;
-    const total = gross * (1 + bonus / 100);
-    setSalary((current) => ({ ...current, total_compensation: total ? total.toFixed(2) : "" }));
-  }, [salary.gross_salary, salary.bonus_percentage, totalTouched]);
-
   async function handleRequestCode(event) {
     event.preventDefault();
     if (pendingCount.current || !initialized) return;
     setError("");
     setStatus("");
-    const result = await api("/auth/request-code", { method: "POST", body: JSON.stringify({ email }) }, "Enviando codigo...");
-    if (result?.mode === "poc") {
-      setStatus(result.message);
+    const address = email.trim();
+    if (!/^[^\s@]+@telefonica\.com$/i.test(address)) {
+      setError("Usa un email @telefonica.com");
       return;
     }
+    const result = await api("/auth/request-code", { method: "POST", body: JSON.stringify({ email: address }) }, "Solicitando código...");
     setChallengeId(result?.challenge_id ?? "");
     setCode("");
-    setStatus(result?.message ?? "Codigo enviado. Revisa tu correo.");
+    if (config.auth_mode === "email") setStatus("Código enviado. Revisa tu correo.");
     showDataView("verify");
   }
 
@@ -362,7 +274,7 @@ export function App() {
       setEmail("");
       setCode("");
       setChallengeId("");
-      setStatus(config.auth_mode === "demo" ? "Sesión de prueba iniciada. Usa únicamente datos ficticios." : data.has_salary ? "Acceso verificado. Puedes editar tu salario." : "Acceso verificado.");
+      setStatus(data.has_salary ? "Puedes editar tu salario." : "Puedes publicar tu salario.");
       showDataView("salary");
     });
   }
@@ -379,12 +291,8 @@ export function App() {
       setError(`El salario bruto anual minimo es ${formatCurrency(config.min_gross_salary)}.`);
       return;
     }
-    if (!salary.is_external_personnel && !salary.category) {
-      setError("La categoria es obligatoria para personal interno.");
-      return;
-    }
-    if (!salary.has_never_had_out_of_cycle_review && isFutureMonth(salary.last_review_month)) {
-      setError("La ultima revision no puede ser posterior al mes en curso.");
+    if (!salary.role.trim() || !salary.category) {
+      setError("Indica tu puesto y tu categoría actual.");
       return;
     }
     setSaving(true);
@@ -394,8 +302,7 @@ export function App() {
         setSalary(salaryFromApi(saved));
         setHasPublishedSalary(true);
         setStatus("Salario guardado.");
-        if (config.share_individual_salaries === false) await loadMetrics();
-        else await loadSalaries(1, filters, pageSize);
+        await loadSalaries(1, filters, pageSize);
       });
     } finally {
       setSaving(false);
@@ -403,21 +310,6 @@ export function App() {
   }
 
   function updateSalary(field, value) {
-    if (field === "total_compensation") setTotalTouched(true);
-    if (field === "has_never_had_out_of_cycle_review") {
-      setError("");
-      setSalary((current) => ({
-        ...current,
-        has_never_had_out_of_cycle_review: value,
-        ...(value ? { last_review_month: "", last_review_raise_percentage: "" } : {}),
-      }));
-      return;
-    }
-    if (field === "is_external_personnel") {
-      setSalary((current) => ({ ...current, is_external_personnel: value, ...(value ? { category: "" } : {}) }));
-      return;
-    }
-    if (field === "last_review_month") setError(isFutureMonth(value) ? "La ultima revision no puede ser posterior al mes en curso." : "");
     setSalary((current) => ({ ...current, [field]: value }));
   }
 
@@ -508,8 +400,7 @@ export function App() {
     setConsent(false);
     setAuthenticated(false);
     setHasPublishedSalary(false);
-    setTotalTouched(false);
-    setSalary({ ...emptySalary, internal_company: config.supported_companies.length === 1 ? config.supported_companies[0] : "" });
+    setSalary(emptySalary);
     setList([]);
     setSalaryPage(defaultSalaryPage);
     setPageSize(defaultPageSize);
@@ -526,25 +417,23 @@ export function App() {
     setStep("about");
   }
 
-  const currentMonth = getCurrentMonth();
   const filterOptions = salaryPage.filter_options ?? defaultFilterOptions;
   const firstVisibleResult = salaryPage.total === 0 ? 0 : (salaryPage.page - 1) * salaryPage.page_size + 1;
   const lastVisibleResult = Math.min(salaryPage.page * salaryPage.page_size, salaryPage.total);
-  const maxMetricAverage = metrics.reduce((maxValue, item) => Math.max(maxValue, Number(item.average_total_compensation)), 0);
+  const maxMetricAverage = metrics.reduce((maxValue, item) => Math.max(maxValue, Number(item.average_gross_salary)), 0);
   const isWideView = step === "list" || step === "metrics";
   const isDemo = config.auth_mode !== "email";
   const canBrowse = authenticated && hasPublishedSalary;
-  const showsListing = config.share_individual_salaries !== false;
   const navigation = [
     ["salary", "Salario", authenticated, () => setStep("salary")],
-    ...(showsListing ? [["list", "Listado", canBrowse, () => loadSalaries()]] : []),
+    ["list", "Listado", canBrowse, () => loadSalaries()],
     ["metrics", "Métricas", canBrowse, loadMetrics],
     ["about", "Privacidad", true, showAboutPage],
   ];
 
   return (
     <div className="app-layout">
-      {isDemo && <aside className="demo-banner" aria-label="Aviso de demostración"><strong>DEMO · No introduzcas datos reales</strong><p>Usa datos ficticios y el código <strong>123456</strong>. No se envía ningún correo.</p></aside>}
+      {isDemo && <aside className="demo-banner" aria-label="Aviso de demostración"><strong>DEMO · No introduzcas datos reales</strong><p>Usa una dirección inventada terminada en @telefonica.com y el código <strong>123456</strong>. No se envía ningún correo.</p></aside>}
     <main className={isWideView ? "mistica-shell wide-view" : "mistica-shell"}>
       {!isWideView && (
         <section className="mistica-hero">
@@ -580,10 +469,10 @@ export function App() {
               <p>Publica solo datos que quieras compartir con todas las personas que tambien hayan publicado su salario.</p>
             </header>
             <div className="info-grid">
-              <article><h3>{isDemo ? "Acceso de prueba" : "Acceso verificado"}</h3><p>{isDemo ? "123456 no verifica tu identidad. Usa solo datos inventados." : "Entras con email corporativo y código de un solo uso. El proveedor de correo recibe la dirección para entregar el código."}</p></article>
+              <article><h3>Acceso</h3><p>El acceso se limita a direcciones @telefonica.com. Cuando se envía un código por correo, el proveedor recibe la dirección para entregarlo.</p></article>
               <article><h3>Email protegido</h3><p>La base de datos no guarda el email en claro; usa un identificador HMAC. Esto es seudonimización, no anonimato absoluto. Las sesiones usan cookies HttpOnly.</p></article>
-              <article><h3>Transparencia total</h3><p>{config.share_individual_salaries === false ? "Esta instalación solo comparte métricas agregadas. Los grupos pequeños se ocultan, pero no se garantiza anonimato absoluto." : "Quienes publican pueden ver y exportar los registros individuales en claro. No se solicita nombre, pero empresa, categoría, equipo, rol y salario podrían relacionarse contigo. Rellena los campos opcionales solo si quieres compartirlos. No podemos impedir que un participante copie lo que ve."}</p></article>
-              <article><h3>Edición y conservación</h3><p>Puedes editar lo que has publicado. Cerrar sesión no elimina tu salario ni los CSV que hayas descargado. En la demo, los registros dejan de estar disponibles a las 24 horas.</p></article>
+              <article><h3>Datos compartidos</h3><p>Quienes publican ven tu puesto, categoría actual, categoría según funciones si la indicas y salario bruto anual. No se muestra tu email ni se pide tu nombre, pero la combinación de datos podría identificarte. No incluyas nombres ni contactos en el puesto.</p></article>
+              <article><h3>Edición y sesión</h3><p>Puedes editar lo que has publicado. Cerrar sesión no retira tu publicación.</p></article>
             </div>
           </div>
         )}
@@ -591,7 +480,7 @@ export function App() {
         {step === "login" && (
           <form className="form" onSubmit={(event) => handleRequestCode(event).catch(handleApiError)}>
             <p className="required-note"><span aria-hidden="true">*</span> Campos obligatorios</p>
-            <label className="required-field"><RequiredText>Email corporativo</RequiredText><input type="email" maxLength={254} autoComplete="off" placeholder={config.auth_mode === "demo" ? "prueba@example.com" : undefined} value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+            <label className="required-field"><RequiredText>Email corporativo</RequiredText><input type="email" maxLength={254} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
             <button type="submit" className="button primary" disabled={isBusy || !initialized}>Enviar codigo</button>
           </form>
         )}
@@ -607,36 +496,27 @@ export function App() {
         {step === "salary" && (
           <form className="form grid" onSubmit={(event) => handleSaveSalary(event).catch(handleApiError)}>
             <p className="required-note wide"><span aria-hidden="true">*</span> Campos obligatorios</p>
-            <p className="notice wide">{config.share_individual_salaries === false ? "Los datos se usarán para métricas agregadas. No se garantiza anonimato absoluto." : "Los datos publicados serán visibles en claro para otros participantes. Aunque no incluyan tu nombre, la combinación de empresa, categoría, equipo, rol y salario podría permitir identificarte. Rellena los campos opcionales solo si quieres compartirlos."}</p>
-            <label className="required-field"><RequiredText>Empresa</RequiredText><select value={salary.internal_company} onChange={(event) => updateSalary("internal_company", event.target.value)} required><option value="" disabled>Selecciona empresa</option>{config.supported_companies.map((company) => <option key={company} value={company}>{company}</option>)}</select></label>
-            {!salary.is_external_personnel && <label className="required-field"><RequiredText>Categoria</RequiredText><select value={salary.category} onChange={(event) => updateSalary("category", event.target.value)} required><option value="" disabled>Selecciona categoria</option>{config.supported_categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>}
+            <p className="notice wide">Tus datos serán visibles en claro para quienes también hayan publicado. Aunque no se muestre tu email ni se pida tu nombre, el puesto, las categorías y el salario podrían identificarte.</p>
+            <label className="required-field"><RequiredText>Puesto</RequiredText><input maxLength={80} value={salary.role} onChange={(event) => updateSalary("role", event.target.value)} required /></label>
+            <label className="required-field"><RequiredText>Categoría actual</RequiredText><select value={salary.category} onChange={(event) => updateSalary("category", event.target.value)} required><option value="" disabled>Selecciona categoría</option>{config.supported_categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
             <label>Categoría según tus funciones<span className="subtext">Opcional. Selecciona la categoría que consideras que corresponde al trabajo que realizas, aunque sea distinta de la asignada por la empresa.</span><select aria-label="Categoría según tus funciones" value={salary.functional_category} onChange={(event) => updateSalary("functional_category", event.target.value)}><option value="">No indicado</option>{config.supported_categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
-            <label>Equipo<input value={salary.team} onChange={(event) => updateSalary("team", event.target.value)} /></label>
-            <label>Rol<input value={salary.role} onChange={(event) => updateSalary("role", event.target.value)} /></label>
-            <label className="checkbox-label"><input type="checkbox" checked={salary.is_external_personnel} onChange={(event) => updateSalary("is_external_personnel", event.target.checked)} />Personal externo</label>
             <label className="required-field"><RequiredText>Salario bruto anual</RequiredText><span className="subtext">Minimo: {formatCurrency(config.min_gross_salary)}</span><input type="number" min="0" step="0.01" value={salary.gross_salary} onChange={(event) => updateSalary("gross_salary", event.target.value)} required /></label>
-            <label className="required-field"><RequiredText>Bonus %</RequiredText><input type="number" min="0" step="0.01" value={salary.bonus_percentage} onChange={(event) => updateSalary("bonus_percentage", event.target.value)} required /></label>
-            <label className="required-field"><RequiredText>Bruto anual total</RequiredText><input type="number" min="0" step="0.01" value={salary.total_compensation} onChange={(event) => updateSalary("total_compensation", event.target.value)} required /></label>
-            <fieldset className="form-section"><legend>Ultima revision fuera de lo establecido</legend><label className="checkbox-label wide"><input type="checkbox" checked={salary.has_never_had_out_of_cycle_review} onChange={(event) => updateSalary("has_never_had_out_of_cycle_review", event.target.checked)} />No he recibido nunca una revision fuera de lo establecido</label>{!salary.has_never_had_out_of_cycle_review && <><label>Mes y año<input type="month" max={currentMonth} value={salary.last_review_month} onChange={(event) => updateSalary("last_review_month", event.target.value)} /></label><label>Porcentaje de subida<input type="number" min="0" step="0.01" value={salary.last_review_raise_percentage} onChange={(event) => updateSalary("last_review_raise_percentage", event.target.value)} /></label></>}</fieldset>
-            {config.consent_version && <label className="checkbox-label wide"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required />He leído el aviso. {config.share_individual_salaries === false ? "Acepto contribuir a métricas agregadas." : "Acepto compartir y permitir exportar estos datos con quienes publiquen su salario."}</label>}
-            <div className="actions"><button type="submit" className="button primary" disabled={saving || isBusy}>{saving ? "Guardando..." : config.share_individual_salaries === false ? "Guardar y ver métricas" : "Guardar y ver listado"}</button>{canBrowse && showsListing && <button type="button" className="button secondary" onClick={() => loadSalaries(1, filters, pageSize)} disabled={isBusy}>Ver listado</button>}<button type="button" className="button ghost" onClick={logout} disabled={isBusy}>Salir</button></div>
+            {config.consent_version && <label className="checkbox-label wide"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} required />He leído el aviso y acepto compartir estos datos con quienes publiquen su salario.</label>}
+            <div className="actions"><button type="submit" className="button primary" disabled={saving || isBusy}>{saving ? "Guardando..." : "Guardar y ver listado"}</button>{canBrowse && <button type="button" className="button secondary" onClick={() => loadSalaries(1, filters, pageSize)} disabled={isBusy}>Ver listado</button>}<button type="button" className="button ghost" onClick={logout} disabled={isBusy}>Salir</button></div>
           </form>
         )}
 
         {step === "list" && (
           <div className="view-stack">
-            <div className="actions top-actions"><button className="button secondary" onClick={() => setStep("salary")} disabled={isBusy}>Editar mi salario</button><button className="button secondary" onClick={() => loadMetrics().catch(handleApiError)} disabled={isBusy}>Ver metricas</button><button className="button secondary" type="button" onClick={exportCsv} disabled={isBusy || salaryPage.total === 0 || Boolean(listError)}>Exportar CSV filtrado</button><button className="button ghost" onClick={logout} disabled={isBusy}>Salir</button></div>
+            <div className="actions top-actions"><button className="button secondary" onClick={() => setStep("salary")} disabled={isBusy}>Editar mi salario</button><button className="button secondary" onClick={() => loadMetrics()} disabled={isBusy}>Ver metricas</button><button className="button ghost" onClick={logout} disabled={isBusy}>Salir</button></div>
             <div className="filters" aria-label="Filtros del listado">
-              <label>Empresa<select value={filters.company} onChange={(event) => updateFilter("company", event.target.value)} disabled={isBusy}><option value="">Todas</option>{filterOptions.companies.map((company) => <option key={company} value={company}>{company}</option>)}</select></label>
-              <label>Categoria<select value={filters.category} onChange={(event) => updateFilter("category", event.target.value)} disabled={isBusy}><option value="">Todas</option>{filterOptions.categories.map((category) => <option key={category} value={category}>{category}</option>)}{filterOptions.has_empty_category && <option value={emptyFilterValue}>Sin categoria</option>}</select></label>
-              <label>Equipo<select value={filters.team} onChange={(event) => updateFilter("team", event.target.value)} disabled={isBusy}><option value="">Todos</option>{filterOptions.teams.map((team) => <option key={team} value={team}>{team}</option>)}{filterOptions.has_empty_team && <option value={emptyFilterValue}>No indicado</option>}</select></label>
-              <label>Rol<select value={filters.role} onChange={(event) => updateFilter("role", event.target.value)} disabled={isBusy}><option value="">Todos</option>{filterOptions.roles.map((role) => <option key={role} value={role}>{role}</option>)}{filterOptions.has_empty_role && <option value={emptyFilterValue}>No indicado</option>}</select></label>
-              <label>Externo<select value={filters.external} onChange={(event) => updateFilter("external", event.target.value)} disabled={isBusy}><option value="">Todos</option><option value="internal">Solo internos</option><option value="external">Solo externos</option></select></label>
+              <label>Categoría actual<select value={filters.category} onChange={(event) => updateFilter("category", event.target.value)} disabled={isBusy}><option value="">Todas</option>{filterOptions.categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
+              <label>Puesto<select value={filters.role} onChange={(event) => updateFilter("role", event.target.value)} disabled={isBusy}><option value="">Todos</option>{filterOptions.roles.map((role) => <option key={role} value={role}>{role}</option>)}</select></label>
             </div>
             <p className="result-count">Mostrando {firstVisibleResult}-{lastVisibleResult} de {salaryPage.total} registros filtrados.</p>
             {listError && <div className="state-card error-card" role="alert"><h2>No se pudo cargar el listado</h2><p>{listError}</p><button type="button" className="button primary" onClick={() => loadSalaries(1, filters, pageSize)} disabled={isBusy}>Reintentar</button></div>}
             {!listError && salaryPage.total === 0 && <p className="empty-state">No hay salarios que coincidan con los filtros actuales.</p>}
-            {!listError && salaryPage.total > 0 && <div className="table-wrap"><table><thead><tr><th>Empresa</th><th>Categoria asignada</th><th>Categoría según funciones</th><th>Equipo</th><th>Rol</th><th>Externo</th><th>Salario bruto</th><th>Bonus</th><th>Bruto total</th><th>Sin revision</th><th>Mes revision</th><th>Subida</th><th>Genero</th></tr></thead><tbody>{list.map((item, index) => <tr key={index}><td>{item.internal_company}</td><td>{formatOptional(item.category, "Sin categoria")}</td><td>{formatOptional(item.functional_category)}</td><td>{formatOptional(item.team)}</td><td>{formatOptional(item.role)}</td><td>{formatYesNo(item.is_external_personnel)}</td><td>{formatCurrency(item.gross_salary)}</td><td>{formatPercentage(item.bonus_percentage)}</td><td>{formatCurrency(item.total_compensation)}</td><td>{formatYesNo(item.has_never_had_out_of_cycle_review)}</td><td>{formatOptional(item.last_review_month)}</td><td>{formatPercentage(item.last_review_raise_percentage)}</td><td>{formatOptional(item.gender)}</td></tr>)}</tbody></table></div>}
+            {!listError && salaryPage.total > 0 && <div className="table-wrap"><table><thead><tr><th>Puesto</th><th>Categoría actual</th><th>Categoría según funciones</th><th>Salario bruto anual</th></tr></thead><tbody>{list.map((item, index) => <tr key={index}><td>{item.role}</td><td>{item.category}</td><td>{item.functional_category ?? "No indicada"}</td><td>{formatCurrency(item.gross_salary)}</td></tr>)}</tbody></table></div>}
             <div className="pagination">
               <label>Resultados por pagina<select value={pageSize} onChange={(event) => updatePageSize(event.target.value)} disabled={isBusy}>{pageSizeOptions.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
               <div className="page-controls" aria-label="Paginacion del listado"><button type="button" className="button secondary" onClick={() => changePage(salaryPage.page - 1)} disabled={isBusy || salaryPage.page <= 1}>Anterior</button><span>Pagina {salaryPage.page} de {salaryPage.total_pages}</span><button type="button" className="button secondary" onClick={() => changePage(salaryPage.page + 1)} disabled={isBusy || salaryPage.page >= salaryPage.total_pages}>Siguiente</button></div>
@@ -646,11 +526,11 @@ export function App() {
 
         {step === "metrics" && (
           <div className="view-stack">
-            <div className="actions top-actions">{config.share_individual_salaries !== false && <button className="button secondary" onClick={() => loadSalaries().catch(handleApiError)} disabled={isBusy}>Volver al listado</button>}<button className="button secondary" onClick={() => setStep("salary")} disabled={isBusy}>Editar mi salario</button><button className="button ghost" onClick={logout} disabled={isBusy}>Salir</button></div>
-            <header className="section-header"><h2>Salario medio por categoria</h2><p>Se usa la categoría asignada por la empresa, no la declarada según funciones. No incluye personal externo. Solo muestra categorias con al menos {config.metrics_min_group_size} respuestas internas. Percentil: P{config.metrics_percentile}. Importes redondeados a centenas.</p></header>
+            <div className="actions top-actions"><button className="button secondary" onClick={() => loadSalaries()} disabled={isBusy}>Volver al listado</button><button className="button secondary" onClick={() => setStep("salary")} disabled={isBusy}>Editar mi salario</button><button className="button ghost" onClick={logout} disabled={isBusy}>Salir</button></div>
+            <header className="section-header"><h2>Salario medio por categoria</h2><p>Salario bruto anual por categoría actual. Solo se muestran categorías con al menos {config.metrics_min_group_size} publicaciones. Percentil: P{config.metrics_percentile}. Importes redondeados a centenas.</p></header>
             {metricsError && <div className="state-card error-card" role="alert"><h2>No se pudieron cargar las metricas</h2><p>{metricsError}</p><button type="button" className="button primary" onClick={() => loadMetrics()} disabled={isBusy}>Reintentar</button></div>}
-            {!metricsError && metrics.length === 0 && <p className="empty-state">Todavia no hay ninguna categoria interna que alcance el umbral minimo.</p>}
-            {!metricsError && metrics.length > 0 && <><div className="bar-chart" aria-label="Grafica de salario medio por categoria">{metrics.map((item) => { const width = maxMetricAverage ? Math.max(8, (Number(item.average_total_compensation) / maxMetricAverage) * 100) : 0; return <div className="bar-row" key={item.category}><span className="bar-label">{item.category}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${width}%` }}>{formatCurrency(item.average_total_compensation)}</div></div><span>{item.count}</span></div>; })}</div><div className="table-wrap"><table><thead><tr><th>Categoria</th><th>Salario medio</th><th>P{config.metrics_percentile}</th><th>Respuestas</th></tr></thead><tbody>{metrics.map((item) => <tr key={item.category}><td>{item.category}</td><td>{formatCurrency(item.average_total_compensation)}</td><td>{formatCurrency(item.percentile_total_compensation)}</td><td>{item.count}</td></tr>)}</tbody></table></div></>}
+            {!metricsError && metrics.length === 0 && <p className="empty-state">Todavía no hay ninguna categoría que alcance el umbral mínimo.</p>}
+            {!metricsError && metrics.length > 0 && <><div className="bar-chart" aria-label="Grafica de salario medio por categoria">{metrics.map((item) => { const width = maxMetricAverage ? Math.max(8, (Number(item.average_gross_salary) / maxMetricAverage) * 100) : 0; return <div className="bar-row" key={item.category}><span className="bar-label">{item.category}</span><div className="bar-track"><div className="bar-fill" style={{ width: `${width}%` }}>{formatCurrency(item.average_gross_salary)}</div></div><span>{item.count}</span></div>; })}</div><div className="table-wrap"><table><thead><tr><th>Categoria</th><th>Salario medio</th><th>P{config.metrics_percentile}</th><th>Respuestas</th></tr></thead><tbody>{metrics.map((item) => <tr key={item.category}><td>{item.category}</td><td>{formatCurrency(item.average_gross_salary)}</td><td>{formatCurrency(item.percentile_gross_salary)}</td><td>{item.count}</td></tr>)}</tbody></table></div></>}
           </div>
         )}
 
