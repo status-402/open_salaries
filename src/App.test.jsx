@@ -83,15 +83,17 @@ function mockFetch(handler) {
   return fetchMock;
 }
 
-async function renderSalaryForm(handler = () => Promise.reject(new Error("Unexpected fetch"))) {
+async function renderSalaryForm(handler = () => Promise.reject(new Error("Unexpected fetch")), published = null) {
   const fetchMock = mockFetch((url, options) => {
-    if (url.endsWith("/me/salary") && (!options.method || options.method === "GET")) return jsonResponse(null);
+    if (url.endsWith("/me/salary") && (!options.method || options.method === "GET")) return jsonResponse(published);
     return handler(url, options);
   });
   render(<App />);
   await screen.findByLabelText(/^Equipo/);
   return fetchMock;
 }
+
+const renderPublishedSalaryForm = (handler) => renderSalaryForm(handler, salaryEntry());
 
 function fillRequiredSalaryFields() {
   fireEvent.change(screen.getByLabelText(/^Equipo/), { target: { value: "Tester" } });
@@ -348,6 +350,32 @@ describe("Open Salaries App", () => {
     expect(screen.getByLabelText(/Bruto anual total/)).toBeRequired();
   });
 
+  it("keeps browsing locked until a salary is published and always allows privacy", async () => {
+    const fetch = await renderSalaryForm();
+    const list = screen.getByRole("button", { name: "Listado", exact: true });
+    const metrics = screen.getByRole("button", { name: "Métricas", exact: true });
+    expect(list).toBeDisabled();
+    expect(metrics).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Ver listado" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(Email|Código)$/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Privacidad", exact: true }));
+    expect(screen.getByRole("heading", { name: "Como funciona y privacidad" })).toBeVisible();
+    expect(fetch.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(["/config", "/me/salary"]);
+  });
+
+  it("navigates between the salary, listing, metrics and privacy after publication", async () => {
+    await renderPublishedSalaryForm((url) => url.includes("/salaries/search") ? jsonResponse(salaryPage([])) : jsonResponse([]));
+    const press = (name) => fireEvent.click(screen.getByRole("button", { name, exact: true }));
+    press("Listado");
+    await screen.findByText(/No hay salarios/);
+    press("Métricas");
+    await screen.findByRole("heading", { name: "Salario medio por categoria" });
+    press("Privacidad");
+    await screen.findByRole("heading", { name: "Como funciona y privacidad" });
+    press("Salario");
+    expect(screen.getByLabelText(/^Equipo/)).toBeVisible();
+  });
+
   it("auto-fills total compensation from gross salary and bonus", async () => {
     await renderSalaryForm();
 
@@ -407,7 +435,7 @@ describe("Open Salaries App", () => {
   });
 
   it("filters the salary list", async () => {
-    await renderSalaryForm((url) => {
+    await renderPublishedSalaryForm((url) => {
       if (url.includes("/salaries/search")) {
         const params = new URL(url).searchParams;
         const items = [
@@ -457,7 +485,7 @@ describe("Open Salaries App", () => {
   });
 
   it("requests paginated salary results", async () => {
-    const fetchMock = await renderSalaryForm((url) => {
+    const fetchMock = await renderPublishedSalaryForm((url) => {
       if (url.includes("/salaries/search")) {
         const params = new URL(url).searchParams;
         if (params.get("page") === "2") {
@@ -489,7 +517,7 @@ describe("Open Salaries App", () => {
   });
 
   it("sends filters to the backend and resets to the first page", async () => {
-    const fetchMock = await renderSalaryForm((url) => {
+    const fetchMock = await renderPublishedSalaryForm((url) => {
       if (url.includes("/salaries/search")) {
         const params = new URL(url).searchParams;
         const page = Number(params.get("page") ?? "1");
@@ -540,7 +568,7 @@ describe("Open Salaries App", () => {
   });
 
   it("changes page size from the pagination controls", async () => {
-    const fetchMock = await renderSalaryForm((url) => {
+    const fetchMock = await renderPublishedSalaryForm((url) => {
       if (url.includes("/salaries/search")) {
         const params = new URL(url).searchParams;
         const pageSize = Number(params.get("page_size") ?? "25");
@@ -560,7 +588,7 @@ describe("Open Salaries App", () => {
   });
 
   it("renders empty filtered results with disabled pagination and export", async () => {
-    await renderSalaryForm((url) => {
+    await renderPublishedSalaryForm((url) => {
       if (url.includes("/salaries/search")) {
         return jsonResponse(salaryPage([], { total: 0, page: 1, page_size: 25, total_pages: 1 }));
       }
@@ -576,7 +604,7 @@ describe("Open Salaries App", () => {
   });
 
   it("shows an inline error when the salary list cannot be loaded", async () => {
-    await renderSalaryForm((url) => {
+    await renderPublishedSalaryForm((url) => {
       if (url.includes("/salaries/search")) {
         return jsonResponse({ detail: "Servicio no disponible" }, 503);
       }
@@ -591,7 +619,7 @@ describe("Open Salaries App", () => {
   });
 
   it("shows an inline error when metrics cannot be loaded", async () => {
-    await renderSalaryForm((url) => {
+    await renderPublishedSalaryForm((url) => {
       if (url.includes("/salaries/search")) {
         return jsonResponse(salaryPage([salaryEntry({ team: "Visible tester" })]));
       }
@@ -611,7 +639,7 @@ describe("Open Salaries App", () => {
 
   it("exports all filtered pages instead of only the visible page", async () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    const fetchMock = await renderSalaryForm((url) => {
+    const fetchMock = await renderPublishedSalaryForm((url) => {
       if (url.includes("/salaries/search")) {
         const params = new URL(url).searchParams;
         if (params.get("page_size") === "100") {
