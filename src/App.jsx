@@ -433,7 +433,7 @@ export function App() {
 
   return (
     <div className="app-layout">
-      {isDemo && <aside className="demo-banner" aria-label="Aviso de demostración"><strong>DEMO · No introduzcas datos reales</strong><p>Usa una dirección inventada terminada en @telefonica.com y el código <strong>123456</strong>. No se envía ningún correo.</p></aside>}
+      {isDemo && <aside className="demo-banner" aria-label="Aviso de demostración"><strong>DEMO · No introduzcas datos reales</strong><p>No se envían correos en modo demo.</p></aside>}
     <main className={isWideView ? "mistica-shell wide-view" : "mistica-shell"}>
       <section className="mistica-hero" aria-hidden={isWideView || undefined}>
         <div className="mistica-hero-content">

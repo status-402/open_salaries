@@ -114,7 +114,7 @@ test("login, salary, list, metrics and logout work against an independent API", 
   await page.goto("./");
   await page.getByLabel("Email corporativo").fill("persona@telefonica.com");
   await page.getByRole("button", { name: "Enviar codigo" }).click();
-  await page.getByLabel("Codigo de 6 digitos").fill("123456");
+  await page.getByLabel("Codigo de 6 digitos").fill("741852");
   await page.getByRole("button", { name: "Verificar", exact: true }).click();
   await expect(page.getByLabel(/Nombre visible/)).toHaveCount(0);
   await page.getByLabel("Puesto").fill("Tester");

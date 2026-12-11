@@ -52,7 +52,7 @@ describe("Open Salaries", () => {
       }
       if (path === "/auth/verify-code") {
         expect(opts.credentials).toBe("include");
-        expect(JSON.parse(opts.body)).toEqual({ email: "inventada@TELEFONICA.COM", code: "123456", challenge_id: "challenge" });
+        expect(JSON.parse(opts.body)).toEqual({ email: "inventada@TELEFONICA.COM", code: "741852", challenge_id: "challenge" });
         authenticated = true;
         return json({ has_salary: false });
       }
@@ -67,12 +67,15 @@ describe("Open Salaries", () => {
     fireEvent.click(btn("Enviar codigo"));
     await screen.findByLabelText("Codigo de 6 digitos");
     expect(screen.queryByText(/Código enviado/)).not.toBeInTheDocument();
-    change("Codigo de 6 digitos", "123456");
+    change("Codigo de 6 digitos", "741852");
     fireEvent.click(btn("Verificar"));
     expect(await screen.findByLabelText("Puesto")).toBeVisible();
     expect(btn("Listado")).toBeDisabled();
     expect(btn("Métricas")).toBeDisabled();
-    expect(screen.getByRole("complementary", { name: "Aviso de demostración" })).toHaveTextContent("123456");
+    const banner = screen.getByRole("complementary", { name: "Aviso de demostración" });
+    expect(banner).toHaveTextContent("DEMO · No introduzcas datos reales");
+    expect(banner).toHaveTextContent("No se envían correos en modo demo.");
+    expect(banner).not.toHaveTextContent(/@|\d{6}/);
   });
 
   it("publishes only the four fields with consent, shows all four and allows navigation and logout", async () => {
