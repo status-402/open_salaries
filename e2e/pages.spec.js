@@ -1,0 +1,110 @@
+import { expect, test } from "@playwright/test";
+
+const config = {
+  supported_companies: ["TID"], supported_categories: ["A2"], min_gross_salary: 12000,
+  gender_field_enabled: false, metrics_min_group_size: 3, metrics_percentile: 50,
+};
+const entry = { display_name: "Tester", internal_company: "TID", category: "A2", gross_salary: 60000, bonus_percentage: 10, total_compensation: 66000 };
+const salaryPage = { items: [entry], total: 1, page: 1, page_size: 25, total_pages: 1, filter_options: { companies: ["TID"], categories: ["A2"], teams: [], roles: [] } };
+const json = (route, data, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
+
+async function configureApi(page, options = {}) {
+  await page.route("**/config.js", (route) => route.fulfill({ contentType: "text/javascript", body: `window.__APP_CONFIG__ = ${JSON.stringify({ API_BASE_URL: "https://api.example.test", API_RETRY_ATTEMPTS: 0, API_REQUEST_SPACING_MS: 0, API_TIMEOUT_MS: 500, ...options })};` }));
+}
+
+test("static build renders under the repository path with no API configured", async ({ page }) => {
+  const errors = [];
+  const failedAssets = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("response", (response) => { if (response.status() >= 400) failedAssets.push(response.url()); });
+  await page.goto("./");
+  await expect(page.getByRole("heading", { name: "Open Salaries" })).toBeVisible();
+  await expect(page.getByText(/La API todavía no está configurada/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Enviar codigo" })).toBeDisabled();
+  await page.getByRole("button", { name: "Como funciona y privacidad" }).click();
+  await expect(page.getByRole("heading", { name: "Como funciona y privacidad" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Open Salaries" })).toBeVisible();
+  expect(errors).toEqual([]);
+  expect(failedAssets).toEqual([]);
+});
+
+test("network outage keeps the UI usable and recovers without reloading", async ({ page }) => {
+  await configureApi(page);
+  let online = false;
+  await page.route("https://api.example.test/**", (route) => {
+    if (!online) return route.abort("failed");
+    if (route.request().url().endsWith("/config")) return json(route, config);
+    return json(route, { detail: "No autenticado" }, 401);
+  });
+  await page.goto("./");
+  await expect(page.getByRole("heading", { name: "API no disponible" })).toBeVisible();
+  await page.getByLabel("Email corporativo").fill("persona@empresa.com");
+  online = true;
+  await page.getByRole("button", { name: "Reintentar conexión" }).click();
+  await expect(page.getByRole("button", { name: "Enviar codigo" })).toBeEnabled();
+  await expect(page.getByLabel("Email corporativo")).toHaveValue("persona@empresa.com");
+  await expect(page.getByRole("heading", { name: "API no disponible" })).toHaveCount(0);
+});
+
+test("slow backend displays a spinner then times out", async ({ page }) => {
+  await configureApi(page, { API_TIMEOUT_MS: 1500 });
+  await page.route("https://api.example.test/**", () => {});
+  await page.goto("./");
+  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page.locator(".spinner")).toBeVisible();
+  await expect(page.getByText(/La API está tardando demasiado/)).toBeVisible();
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reintentar conexión" })).toBeEnabled();
+});
+
+test("HTML gateway errors leave the page visible", async ({ page }) => {
+  await configureApi(page);
+  await page.route("https://api.example.test/**", (route) => route.fulfill({ status: 503, contentType: "text/html", body: "<h1>Proxy unavailable</h1>" }));
+  await page.goto("./");
+  await expect(page.getByText("El servicio no está disponible temporalmente.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Open Salaries" })).toBeVisible();
+});
+
+test("login, salary, list, metrics, export and logout work against an independent API", async ({ page }) => {
+  await configureApi(page);
+  let authenticated = false;
+  let salary = null;
+  const mutations = [];
+  await page.route("https://api.example.test/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() !== "GET") mutations.push(path);
+    if (path === "/config") return json(route, config);
+    if (path === "/auth/request-code") return json(route, { message: "Enviado" });
+    if (path === "/auth/verify-code") { authenticated = true; return json(route, { has_salary: false }); }
+    if (path === "/auth/logout") { authenticated = false; return json(route, { message: "Sesión cerrada" }); }
+    if (!authenticated) return json(route, { detail: "No autenticado" }, 401);
+    if (path === "/me/salary") {
+      if (request.method() === "PUT") salary = request.postDataJSON();
+      return json(route, salary);
+    }
+    if (path === "/salaries/search") return json(route, salaryPage);
+    if (path === "/metrics/average-by-category") return json(route, [{ category: "A2", average_total_compensation: 66000, percentile_total_compensation: 66000, count: 3 }]);
+    return json(route, { status: "ok" });
+  });
+  await page.goto("./");
+  await page.getByLabel("Email corporativo").fill("persona@empresa.com");
+  await page.getByRole("button", { name: "Enviar codigo" }).click();
+  await page.getByLabel("Codigo de 6 digitos").fill("123456");
+  await page.getByRole("button", { name: "Verificar", exact: true }).click();
+  await page.getByLabel("Nombre visible").fill("Tester");
+  await page.getByLabel(/^Categoria/).selectOption("A2");
+  await page.getByLabel(/Salario bruto anual/).fill("60000");
+  await page.getByLabel("Bonus %").fill("10");
+  await page.getByRole("button", { name: "Guardar y ver listado" }).click();
+  await expect(page.getByRole("cell", { name: "Tester" })).toBeVisible();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exportar CSV filtrado" }).click();
+  expect((await download).suggestedFilename()).toBe("open-salaries.csv");
+  await page.getByRole("button", { name: "Ver metricas" }).click();
+  await expect(page.getByRole("heading", { name: "Salario medio por categoria" })).toBeVisible();
+  await page.getByRole("button", { name: "Salir", exact: true }).click();
+  await expect(page.getByLabel("Email corporativo")).toBeVisible();
+  expect(mutations).toEqual(["/auth/request-code", "/auth/verify-code", "/me/salary", "/auth/logout"]);
+});
