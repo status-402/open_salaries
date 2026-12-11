@@ -17,6 +17,7 @@ select {
   display: grid;
   grid-template-columns: minmax(280px, 0.72fr) minmax(340px, 1.28fr);
   gap: 28px;
+  transition: grid-template-columns 260ms ease, gap 260ms ease;
   padding: 40px;
   background:
     radial-gradient(circle at 16% 14%, rgba(0, 102, 255, 0.32), transparent 30%),
@@ -27,15 +28,24 @@ select {
 
 .mistica-hero {
   align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  transition: opacity 180ms ease, visibility 180ms;
+}
+
+.mistica-hero-content {
+  min-height: 0;
   padding: 30px;
 }
 
 .wide-view {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0px, 0fr) minmax(340px, 1.28fr);
+  gap: 0;
 }
 
-.wide-view .mistica-panel {
-  min-height: calc(100vh - 80px);
+.wide-view .mistica-hero {
+  opacity: 0;
+  visibility: hidden;
 }
 
 .app-layout {
@@ -48,8 +58,7 @@ select {
   flex: 1;
 }
 
-.demo-banner + .mistica-shell,
-.demo-banner + .wide-view .mistica-panel {
+.demo-banner + .mistica-shell {
   min-height: 0;
 }
 
@@ -108,6 +117,14 @@ h1 {
   display: flex;
   justify-content: flex-end;
   margin-bottom: 16px;
+}
+
+.view-layout-actions .view-layout-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
 }
 
 .tabs span, .tabs button {
@@ -485,12 +502,22 @@ td:last-child {
 }
 
 @media (max-width: 900px) {
-  .mistica-shell {
+  .mistica-shell, .mistica-shell.wide-view {
     grid-template-columns: 1fr;
     padding: 24px;
   }
 
   .mistica-hero {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    transition: grid-template-rows 260ms ease, opacity 180ms ease, visibility 180ms;
+  }
+
+  .wide-view .mistica-hero {
+    grid-template-rows: minmax(0, 0fr);
+  }
+
+  .mistica-hero-content {
     padding: 12px;
   }
 }
@@ -504,7 +531,7 @@ td:last-child {
     grid-template-columns: 1fr;
   }
 
-  .mistica-shell {
+  .mistica-shell, .mistica-shell.wide-view {
     padding: 16px;
   }
 
@@ -514,6 +541,12 @@ td:last-child {
 
   h1 {
     font-size: 3.3rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mistica-shell, .mistica-hero {
+    transition: none;
   }
 }
 .demo-banner {

@@ -420,6 +420,7 @@ export function App() {
   const maxMetricAverage = metrics.reduce((maxValue, item) => Math.max(maxValue, Number(item.average_gross_salary)), 0);
   const canExpandView = step === "list" || step === "metrics";
   const isWideView = canExpandView && expandedView === step;
+  const layoutAction = isWideView ? "Volver al tamaño normal" : "Ampliar a pantalla completa";
   const isDemo = config.auth_mode !== "email";
   const canBrowse = authenticated && hasPublishedSalary;
   const navigation = [
@@ -433,13 +434,13 @@ export function App() {
     <div className="app-layout">
       {isDemo && <aside className="demo-banner" aria-label="Aviso de demostración"><strong>DEMO · No introduzcas datos reales</strong><p>Usa una dirección inventada terminada en @telefonica.com y el código <strong>123456</strong>. No se envía ningún correo.</p></aside>}
     <main className={isWideView ? "mistica-shell wide-view" : "mistica-shell"}>
-      {!isWideView && (
-        <section className="mistica-hero">
+      <section className="mistica-hero" aria-hidden={isWideView || undefined}>
+        <div className="mistica-hero-content">
           <p className="eyebrow">Transparencia salarial</p>
           <h1>Open Salaries</h1>
           <p>Publica tu salario y consulta datos agregados y filtrables de otras personas participantes.</p>
-        </section>
-      )}
+        </div>
+      </section>
 
       <section className="mistica-panel">
         <nav className="tabs" aria-label="Estado del flujo">
@@ -459,8 +460,10 @@ export function App() {
         </nav>
         {canExpandView && (
           <div className="view-layout-actions">
-            <button type="button" className="button secondary" onClick={() => setExpandedView(isWideView ? null : step)}>
-              {isWideView ? "Volver al tamaño normal" : "Ampliar a pantalla completa"}
+            <button type="button" className="button secondary view-layout-toggle" aria-label={layoutAction} title={layoutAction} onClick={() => setExpandedView(isWideView ? null : step)}>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d={isWideView ? "M3 9h6V3m12 6h-6V3M3 15h6v6m12-6h-6v6" : "M9 3H3v6m12-6h6v6M9 21H3v-6m12 6h6v-6"} />
+              </svg>
             </button>
           </div>
         )}
