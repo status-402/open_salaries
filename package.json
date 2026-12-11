@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "vitest run",
-    "test:pages": "VITE_API_BASE_URL='' vite build --base=/open_salaries/ --outDir=dist-test && playwright test"
+    "test:pages": "VITE_API_BASE_URL='' VITE_API_ALLOWED_ORIGINS=https://api.example.test,http://127.0.0.1:8787 vite build --base=/open_salaries/ --outDir=dist-test && playwright test"
   },
   "dependencies": {
     "@telefonica/mistica": "17.0.0",

@@ -4,7 +4,7 @@ const config = {
   supported_companies: ["TID"], supported_categories: ["A2"], min_gross_salary: 12000,
   gender_field_enabled: false, metrics_min_group_size: 3, metrics_percentile: 50,
 };
-const entry = { display_name: "Tester", internal_company: "TID", category: "A2", gross_salary: 60000, bonus_percentage: 10, total_compensation: 66000 };
+const entry = { team: "Tester", internal_company: "TID", category: "A2", gross_salary: 60000, bonus_percentage: 10, total_compensation: 66000 };
 const salaryPage = { items: [entry], total: 1, page: 1, page_size: 25, total_pages: 1, filter_options: { companies: ["TID"], categories: ["A2"], teams: [], roles: [] } };
 const json = (route, data, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
 
@@ -93,7 +93,8 @@ test("login, salary, list, metrics, export and logout work against an independen
   await page.getByRole("button", { name: "Enviar codigo" }).click();
   await page.getByLabel("Codigo de 6 digitos").fill("123456");
   await page.getByRole("button", { name: "Verificar", exact: true }).click();
-  await page.getByLabel("Nombre visible").fill("Tester");
+  await expect(page.getByLabel(/Nombre visible/)).toHaveCount(0);
+  await page.getByLabel("Equipo").fill("Tester");
   await page.getByLabel(/^Categoria/).selectOption("A2");
   await page.getByLabel(/Salario bruto anual/).fill("60000");
   await page.getByLabel("Bonus %").fill("10");

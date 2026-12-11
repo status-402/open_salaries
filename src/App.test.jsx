@@ -37,7 +37,6 @@ function salaryPage(items, overrides = {}) {
 
 function salaryEntry(overrides = {}) {
   return {
-    display_name: "Tester",
     internal_company: "TID",
     team: "Core",
     role: "Backend",
@@ -90,12 +89,12 @@ async function renderSalaryForm(handler = () => Promise.reject(new Error("Unexpe
     return handler(url, options);
   });
   render(<App />);
-  await screen.findByLabelText(/Nombre visible/);
+  await screen.findByLabelText(/^Equipo/);
   return fetchMock;
 }
 
 function fillRequiredSalaryFields() {
-  fireEvent.change(screen.getByLabelText(/Nombre visible/), { target: { value: "Tester" } });
+  fireEvent.change(screen.getByLabelText(/^Equipo/), { target: { value: "Tester" } });
   fireEvent.change(screen.getByLabelText("Categoria"), { target: { value: "A2" } });
   fireEvent.change(screen.getByLabelText(/Salario bruto anual/), { target: { value: "60000" } });
   fireEvent.change(screen.getByLabelText("Bonus %"), { target: { value: "10" } });
@@ -148,7 +147,7 @@ describe("Open Salaries App", () => {
     fireEvent.change(await screen.findByLabelText("Codigo de 6 digitos"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Verificar" }));
 
-    expect(await screen.findByLabelText(/Nombre visible/)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/^Equipo/)).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ headers: expect.objectContaining({ Authorization: expect.any(String) }) }));
   });
 
@@ -174,6 +173,19 @@ describe("Open Salaries App", () => {
 
     loginCodeRequest.resolveResponse();
     expect(await screen.findByLabelText("Codigo de 6 digitos")).toBeInTheDocument();
+  });
+
+  it("acknowledges a PoC receipt without claiming that a login code was sent", async () => {
+    mockFetch((url) => {
+      if (url.endsWith("/me/salary")) return jsonResponse({ detail: "No autenticado" }, 401);
+      return jsonResponse({ mode: "poc", message: "Petición recibida. No se ha enviado ningún correo." }, 202);
+    });
+    render(<App />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Enviar codigo" })).toBeEnabled());
+    fireEvent.change(screen.getByLabelText("Email corporativo"), { target: { value: "fictional@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar codigo" }));
+    expect(await screen.findByText("Petición recibida. No se ha enviado ningún correo.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Codigo de 6 digitos")).not.toBeInTheDocument();
   });
 
   it("shows a clear backend unavailable state", async () => {
@@ -224,10 +236,10 @@ describe("Open Salaries App", () => {
 
   it("restores the session only once and keeps edits across local navigation", async () => {
     const fetch = await renderSalaryForm();
-    fireEvent.change(screen.getByLabelText(/Nombre visible/), { target: { value: "Mi borrador" } });
+    fireEvent.change(screen.getByLabelText(/^Equipo/), { target: { value: "Mi borrador" } });
     fireEvent.click(screen.getByRole("button", { name: "Como funciona y privacidad" }));
     fireEvent.click(screen.getByRole("button", { name: "Volver", exact: true }));
-    expect(screen.getByLabelText(/Nombre visible/)).toHaveValue("Mi borrador");
+    expect(screen.getByLabelText(/^Equipo/)).toHaveValue("Mi borrador");
     expect(fetch.mock.calls.filter(([url]) => url.endsWith("/me/salary"))).toHaveLength(1);
   });
 
@@ -240,10 +252,10 @@ describe("Open Salaries App", () => {
     fillRequiredSalaryFields();
     fireEvent.click(screen.getByRole("button", { name: "Guardar y ver listado" }));
     await screen.findByRole("heading", { name: "API no disponible" });
-    expect(screen.getByLabelText(/Nombre visible/)).toHaveValue("Tester");
+    expect(screen.getByLabelText(/^Equipo/)).toHaveValue("Tester");
     fireEvent.click(screen.getByRole("button", { name: "Reintentar conexión" }));
     await waitFor(() => expect(screen.queryByRole("status")).not.toBeInTheDocument());
-    expect(screen.getByLabelText(/Nombre visible/)).toHaveValue("Tester");
+    expect(screen.getByLabelText(/^Equipo/)).toHaveValue("Tester");
     expect(fetch.mock.calls.filter(([, options]) => options.method === "PUT")).toHaveLength(1);
   });
 
@@ -251,7 +263,7 @@ describe("Open Salaries App", () => {
     await renderSalaryForm(() => Promise.reject(new TypeError("offline")));
     fireEvent.click(screen.getByRole("button", { name: "Salir" }));
     await screen.findByRole("heading", { name: "API no disponible" });
-    expect(screen.getByLabelText(/Nombre visible/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Equipo/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Salir" })).toBeEnabled();
   });
 
@@ -268,7 +280,7 @@ describe("Open Salaries App", () => {
     fireEvent.change(await screen.findByLabelText("Codigo de 6 digitos"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Verificar" }));
     expect(await screen.findByText(/El navegador no ha conservado la sesión/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Nombre visible/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Equipo/)).not.toBeInTheDocument();
   });
 
   it("recovers a session when loading the salary fails after consuming a login code", async () => {
@@ -291,7 +303,7 @@ describe("Open Salaries App", () => {
     await screen.findByRole("heading", { name: "API no disponible" });
     online = true;
     fireEvent.click(screen.getByRole("button", { name: "Reintentar conexión" }));
-    expect(await screen.findByLabelText(/Nombre visible/)).toBeInTheDocument();
+    expect(await screen.findByLabelText(/^Equipo/)).toBeInTheDocument();
     expect(fetch.mock.calls.filter(([url]) => url.endsWith("/auth/verify-code"))).toHaveLength(1);
   });
 
@@ -312,7 +324,6 @@ describe("Open Salaries App", () => {
 
   it("blocks salaries below the configured minimum", async () => {
     const fetchMock = await renderSalaryForm();
-    fireEvent.change(screen.getByLabelText(/Nombre visible/), { target: { value: "Tester" } });
     fireEvent.change(screen.getByLabelText("Categoria"), { target: { value: "A2" } });
     fireEvent.change(screen.getByLabelText(/Salario bruto anual/), { target: { value: "11999" } });
     fireEvent.change(screen.getByLabelText("Bonus %"), { target: { value: "0" } });
@@ -328,8 +339,8 @@ describe("Open Salaries App", () => {
     await renderSalaryForm();
 
     expect(screen.getByText(/Campos obligatorios/)).toBeInTheDocument();
-    expect(document.querySelectorAll("label.required-field")).toHaveLength(6);
-    expect(screen.getByLabelText(/Nombre visible/)).toBeRequired();
+    expect(document.querySelectorAll("label.required-field")).toHaveLength(5);
+    expect(screen.queryByLabelText(/Nombre visible/)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/^Empresa/)).toBeRequired();
     expect(screen.getByLabelText("Categoria")).toBeRequired();
     expect(screen.getByLabelText(/Salario bruto anual/)).toBeRequired();
@@ -356,7 +367,6 @@ describe("Open Salaries App", () => {
       if (url.includes("/salaries/search")) {
         return jsonResponse(salaryPage([
           {
-            display_name: "Tester",
             internal_company: "TID",
             team: null,
             role: null,
@@ -380,7 +390,7 @@ describe("Open Salaries App", () => {
 
     expect(await screen.findByRole("cell", { name: "A2" })).toBeInTheDocument();
     expect(savedPayload).toMatchObject({
-      display_name: "Tester",
+      team: "Tester",
       category: "A2",
       gross_salary: 60000,
       bonus_percentage: 10,
@@ -402,7 +412,6 @@ describe("Open Salaries App", () => {
         const params = new URL(url).searchParams;
         const items = [
           {
-            display_name: "Backend tester",
             internal_company: "TID",
             team: "Core",
             role: "Backend",
@@ -417,7 +426,6 @@ describe("Open Salaries App", () => {
             gender: null,
           },
           {
-            display_name: "Frontend tester",
             internal_company: "TID",
             team: null,
             role: "Frontend",
@@ -454,11 +462,11 @@ describe("Open Salaries App", () => {
         const params = new URL(url).searchParams;
         if (params.get("page") === "2") {
           return jsonResponse(salaryPage([
-            salaryEntry({ display_name: "Second page tester", gross_salary: 65000, total_compensation: 71500 }),
+            salaryEntry({ team: "Second page tester", gross_salary: 65000, total_compensation: 71500 }),
           ], { total: 50, page: 2, page_size: 25, total_pages: 2 }));
         }
         return jsonResponse(salaryPage([
-          salaryEntry({ display_name: "First page tester" }),
+          salaryEntry({ team: "First page tester" }),
         ], { total: 50, page: 1, page_size: 25, total_pages: 2 }));
       }
       return Promise.reject(new Error(`Unexpected fetch: ${url}`));
@@ -487,7 +495,7 @@ describe("Open Salaries App", () => {
         const page = Number(params.get("page") ?? "1");
         const hasFilters = ["internal_company", "category", "team", "role", "external"].some((field) => params.has(field));
         return jsonResponse(salaryPage(
-          [salaryEntry({ display_name: hasFilters ? "Filtered tester" : `Page ${page} tester` })],
+          [salaryEntry({ team: hasFilters ? "Filtered tester" : `Page ${page} tester` })],
           { total: hasFilters ? 1 : 50, page, page_size: 25, total_pages: hasFilters ? 1 : 2 },
         ));
       }
@@ -585,7 +593,7 @@ describe("Open Salaries App", () => {
   it("shows an inline error when metrics cannot be loaded", async () => {
     await renderSalaryForm((url) => {
       if (url.includes("/salaries/search")) {
-        return jsonResponse(salaryPage([salaryEntry({ display_name: "Visible tester" })]));
+        return jsonResponse(salaryPage([salaryEntry({ team: "Visible tester" })]));
       }
       if (url.endsWith("/metrics/average-by-category")) {
         return jsonResponse({ detail: "Metricas no disponibles" }, 502);
@@ -608,11 +616,11 @@ describe("Open Salaries App", () => {
         const params = new URL(url).searchParams;
         if (params.get("page_size") === "100") {
           return jsonResponse(salaryPage(
-            [salaryEntry({ display_name: `Export page ${params.get("page")} tester` })],
+            [salaryEntry({ team: `Export page ${params.get("page")} tester` })],
             { total: 150, page: Number(params.get("page") ?? "1"), page_size: 100, total_pages: 2 },
           ));
         }
-        return jsonResponse(salaryPage([salaryEntry({ display_name: "Visible tester" })], { total: 150, total_pages: 6 }));
+        return jsonResponse(salaryPage([salaryEntry({ team: "Visible tester" })], { total: 150, total_pages: 6 }));
       }
       return Promise.reject(new Error(`Unexpected fetch: ${url}`));
     });
