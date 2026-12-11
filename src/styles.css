@@ -495,13 +495,13 @@ td:last-child {
     font-size: 3.3rem;
   }
 }
+
 .demo-banner {
   background: #801d29;
-  border: 1px solid #ff7b88;
-  border-radius: 0.75rem;
+  border-bottom: 1px solid #ff7b88;
   color: #fff;
   padding: 0.85rem 1rem;
-  margin-bottom: 1rem;
+  text-align: center;
 }
 
 .demo-banner p { margin: 0.25rem 0 0; }

@@ -29,6 +29,23 @@ test("static build renders under the repository path with no API configured", as
   expect(failedAssets).toEqual([]);
 });
 
+test("demo banner spans the viewport above the original layout", async ({ page }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("./");
+    const banner = page.getByRole("complementary", { name: "Aviso de demostración" });
+    await expect(banner).toBeVisible();
+    const box = await banner.boundingBox();
+    const main = await page.getByRole("main").boundingBox();
+    const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(box.x).toBe(0);
+    expect(box.y).toBe(0);
+    expect(box.width).toBe(viewportWidth);
+    expect(main.y).toBeCloseTo(box.height);
+    await expect(page.getByRole("main").locator(".mistica-hero + .mistica-panel")).toBeVisible();
+  }
+});
+
 test("network outage keeps the UI usable and recovers without reloading", async ({ page }) => {
   await configureApi(page);
   let online = false;
