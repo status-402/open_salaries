@@ -38,6 +38,21 @@ select {
   min-height: calc(100vh - 80px);
 }
 
+.app-layout {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.app-layout > .mistica-shell {
+  flex: 1;
+}
+
+.demo-banner + .mistica-shell,
+.demo-banner + .wide-view .mistica-panel {
+  min-height: 0;
+}
+
 .eyebrow {
   margin: 0 0 14px;
   color: #80c7ff;
@@ -495,12 +510,11 @@ td:last-child {
     font-size: 3.3rem;
   }
 }
-
 .demo-banner {
   background: #801d29;
   border-bottom: 1px solid #ff7b88;
   color: #fff;
-  padding: 0.85rem 1rem;
+  padding: 0.65rem 1rem;
   text-align: center;
 }
 

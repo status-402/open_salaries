@@ -535,8 +535,11 @@ export function App() {
   const lastVisibleResult = Math.min(salaryPage.page * salaryPage.page_size, salaryPage.total);
   const maxMetricAverage = metrics.reduce((maxValue, item) => Math.max(maxValue, Number(item.average_total_compensation)), 0);
   const isWideView = step === "list" || step === "metrics";
+  const isDemo = config.auth_mode !== "email";
 
-  const content = (
+  return (
+    <div className="app-layout">
+      {isDemo && <aside className="demo-banner" aria-label="Aviso de demostración"><strong>DEMO · No introduzcas datos reales</strong><p>Usa datos ficticios y el código <strong>123456</strong>. No se envía ningún correo.</p></aside>}
     <main className={isWideView ? "mistica-shell wide-view" : "mistica-shell"}>
       {!isWideView && (
         <section className="mistica-hero">
@@ -655,17 +658,6 @@ export function App() {
         {step === "rateLimited" && <div className="state-card"><h2>Intentalo mas tarde</h2><p>Llevas muchos intentos en poco tiempo.</p><button type="button" className="button primary" onClick={() => setStep("login")}>Volver al inicio</button></div>}
       </section>
     </main>
-  );
-
-  return (
-    <>
-      {config.auth_mode !== "email" && (
-        <aside className="demo-banner" aria-label="Aviso de demostración">
-          <strong>DEMO · No introduzcas datos reales</strong>
-          <p>Usa datos ficticios y el código <strong>123456</strong>. No se envía ningún correo.</p>
-        </aside>
-      )}
-      {content}
-    </>
+    </div>
   );
 }
