@@ -39,6 +39,14 @@ function RequiredText({ children }) {
   return <span className="label-text">{children}</span>;
 }
 
+function cleanRole(value) {
+  return value.trim().replace(/\s+/gu, " ");
+}
+
+function roleKey(value) {
+  return cleanRole(value).normalize("NFC").toLocaleLowerCase("es");
+}
+
 function EmailPrivacyExplanation() {
   const [animationOpen, setAnimationOpen] = useState(false);
 
@@ -77,6 +85,8 @@ export function App() {
   const loadingTaskIdRef = useRef(0);
   const pendingCount = useRef(0);
   const sessionNeedsRestore = useRef(false);
+  const roleOptionsRequest = useRef(false);
+  const [roleOptions, setRoleOptions] = useState(null);
   const [initialized, setInitialized] = useState(false);
   const [step, setStep] = useState("login");
   const [isDataViewExpanded, setIsDataViewExpanded] = useState(false);
@@ -159,8 +169,9 @@ export function App() {
   }
 
   function normalizeSalaryPayload(currentSalary) {
+    const role = cleanRole(currentSalary.role);
     const payload = {
-      role: currentSalary.role.trim(),
+      role: roleOptions?.find((option) => roleKey(option) === roleKey(role)) ?? role,
       category: currentSalary.category,
       functional_category: currentSalary.functional_category || null,
       gross_salary: Number(currentSalary.gross_salary),
@@ -168,6 +179,25 @@ export function App() {
     payload.consent_accepted = consent;
     payload.consent_version = config.consent_version;
     return payload;
+  }
+
+  async function loadRoleOptions() {
+    if (roleOptions !== null || roleOptionsRequest.current) return;
+    roleOptionsRequest.current = true;
+    try {
+      const data = await api("/me/role-options", {}, "Cargando puestos...");
+      if (!Array.isArray(data?.roles)) return;
+      const names = new Map();
+      for (const role of data.roles) {
+        if (typeof role === "string" && role.trim() && !names.has(roleKey(role))) names.set(roleKey(role), role);
+      }
+      setRoleOptions([...names.values()]);
+    } catch (err) {
+      // Suggestions are optional; a failed catalog request must not block editing.
+      if (err.status === 401) handleApiError(err);
+    } finally {
+      roleOptionsRequest.current = false;
+    }
   }
 
   function salaryFromApi(currentSalary) {
@@ -342,6 +372,9 @@ export function App() {
       await withApiLoading("Guardando salario...", async () => {
         const saved = await api("/me/salary", { method: "PUT", body: JSON.stringify(normalizeSalaryPayload(salary)) }, "Guardando salario...");
         setSalary(salaryFromApi(saved));
+        setRoleOptions((current) => current && !current.some((role) => roleKey(role) === roleKey(saved.role))
+          ? [...current, saved.role]
+          : current);
         setHasPublishedSalary(true);
         setStatus("Salario guardado.");
         await loadSalaries(1, filters, pageSize);
@@ -443,6 +476,7 @@ export function App() {
     setAuthenticated(false);
     setHasPublishedSalary(false);
     setSalary(emptySalary);
+    setRoleOptions(null);
     setList([]);
     setSalaryPage(defaultSalaryPage);
     setPageSize(defaultPageSize);
@@ -553,7 +587,8 @@ export function App() {
           <form className="form grid" onSubmit={(event) => handleSaveSalary(event).catch(handleApiError)}>
             <p className="required-note wide"><span aria-hidden="true">*</span> Campos obligatorios</p>
             <p className="privacy-warning wide">Quienes también hayan publicado podrán ver los datos de este formulario, pero no tu email. No incluyas tu nombre ni datos de contacto: la información compartida podría identificarte.</p>
-            <label className="required-field"><RequiredText>Puesto</RequiredText><input maxLength={80} value={salary.role} onChange={(event) => updateSalary("role", event.target.value)} required /></label>
+            <label className="required-field"><RequiredText>Puesto</RequiredText><input maxLength={80} list="salary-role-options" placeholder="Busca o escribe un puesto" autoComplete="off" value={salary.role} onFocus={loadRoleOptions} onChange={(event) => updateSalary("role", event.target.value)} required /></label>
+            <datalist id="salary-role-options">{roleOptions?.map((role) => <option key={role} value={role} />)}</datalist>
             <label className="required-field"><RequiredText>Categoría actual</RequiredText><select value={salary.category} onChange={(event) => updateSalary("category", event.target.value)} required><option value="" disabled>Selecciona categoría</option>{config.supported_categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
             <ResponsibilitiesCategoryField categories={config.supported_categories} value={salary.functional_category} onChange={(value) => updateSalary("functional_category", value)} />
             <label className="required-field"><RequiredText>Salario bruto anual</RequiredText><span className="subtext">Minimo: {formatCurrency(config.min_gross_salary)}</span><input type="number" min="0" step="0.01" value={salary.gross_salary} onChange={(event) => updateSalary("gross_salary", event.target.value)} required /></label>

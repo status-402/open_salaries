@@ -160,6 +160,35 @@ describe("Open Salaries", () => {
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 
+  it("loads job suggestions once and lets users publish an unlisted job", async () => {
+    let saved;
+    const fetch = setup({ initial: null, handler: (path, opts) => {
+      if (path === "/me/role-options") return json({ roles: ["Ingeniería", " ingeniería ", "Diseño"] });
+      if (path === "/me/salary" && opts.method === "PUT") {
+        saved = JSON.parse(opts.body);
+        return json(saved);
+      }
+      if (path === "/salaries/search") return json({ items: [saved], total: 1, page: 1, page_size: 25, total_pages: 1 });
+    } });
+    const input = await screen.findByLabelText("Puesto");
+    const catalogCalls = () => fetch.mock.calls.filter(([url]) => url.endsWith("/me/role-options"));
+    expect(catalogCalls()).toHaveLength(0);
+    fireEvent.focus(input);
+    const options = document.getElementById(input.getAttribute("list")).options;
+    await waitFor(() => expect(Array.from(options, (option) => option.value)).toEqual(["Ingeniería", "Diseño"]));
+    change("Puesto", "Co");
+    change("Puesto", "Coordinación   de redes");
+    fireEvent.blur(input);
+    fireEvent.focus(input);
+    expect(catalogCalls()).toHaveLength(1);
+    change("Categoría actual", "Otros");
+    change(/Salario bruto anual/, "60000");
+    fireEvent.click(screen.getByRole("checkbox", { name: /He leído el aviso/ }));
+    fireEvent.click(btn("Guardar y ver listado"));
+    expect(await screen.findByRole("cell", { name: "Coordinación de redes" })).toBeVisible();
+    expect(saved.role).toBe("Coordinación de redes");
+  });
+
   it("confirms email delivery only on the code screen after a successful request", async () => {
     let deliveryAvailable = false;
     setup({ appConfig: { ...config, auth_mode: "email" }, handler: (path) => {
