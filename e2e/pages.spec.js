@@ -10,7 +10,7 @@ const salaryPage = { items: [entry], total: 1, page: 1, page_size: 25, total_pag
 const json = (route, data, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(data) });
 
 async function configureApi(page, options = {}) {
-  await page.route("**/config.js", (route) => route.fulfill({ contentType: "text/javascript", body: `window.__APP_CONFIG__ = ${JSON.stringify({ API_BASE_URL: "https://api.example.test", API_RETRY_ATTEMPTS: 0, API_REQUEST_SPACING_MS: 0, API_TIMEOUT_MS: 500, ...options })};` }));
+  await page.route("**/config.js", (route) => route.fulfill({ contentType: "text/javascript", body: `window.__APP_CONFIG__ = ${JSON.stringify({ API_BASE_URL: "https://api.example.test", API_RETRY_ATTEMPTS: 0, API_REQUEST_SPACING_MS: 0, API_TIMEOUT_MS: 3000, ...options })};` }));
 }
 
 test("static build renders under the repository path with no API configured", async ({ page }) => {
@@ -135,6 +135,7 @@ test("login, salary, list, metrics and logout work against an independent API", 
   await expect(page.getByRole("button", { name: "Métricas", exact: true })).toBeDisabled();
   await page.getByLabel("Codigo de 6 digitos").fill("741852");
   await page.getByRole("button", { name: "Verificar", exact: true }).click();
+  await expect(page.getByLabel("Puesto", { exact: true })).toBeVisible();
   await expect(page.getByLabel(/Nombre visible/)).toHaveCount(0);
   await page.getByLabel("Puesto").fill("Tester");
   await expect(page.locator("#salary-role-options option")).toHaveAttribute("value", "Tester");
@@ -191,4 +192,88 @@ test("mail failure stays on the email form without persisting or logging the add
   await page.reload();
   await expect(page.getByLabel("Correo electrónico")).toBeEmpty();
   expect(logs.join("\n")).not.toContain(canary);
+});
+
+test("listing applies filters, resets pagination, and recovers from a scoped error", async ({ page }) => {
+  await configureApi(page);
+  const queries = [];
+  let failNext = true;
+  await page.route("https://api.example.test/**", (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/config") return json(route, config);
+    if (url.pathname === "/me/salary") return json(route, entry);
+    if (url.pathname !== "/salaries/search") return json(route, {}, 404);
+    queries.push(Object.fromEntries(url.searchParams));
+    if (failNext) { failNext = false; return json(route, { detail: "Listado temporalmente no disponible" }, 503); }
+    const number = Number(url.searchParams.get("page"));
+    const size = Number(url.searchParams.get("page_size"));
+    const filtered = url.searchParams.has("role") && url.searchParams.has("category");
+    return json(route, { ...salaryPage, page: number, page_size: size, total: filtered ? 0 : 26,
+      total_pages: filtered ? 1 : Math.ceil(26 / size), items: filtered ? [] : [{ ...entry, role: `Puesto ${number}` }],
+      filter_options: { categories: ["A2"], roles: ["Tester"] } });
+  });
+  await page.goto("./");
+  await page.getByRole("button", { name: "Listado", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "No se pudo cargar el listado" })).toBeVisible();
+  await page.getByRole("button", { name: "Reintentar", exact: true }).click();
+  await expect(page.getByRole("cell", { name: "Puesto 1" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Anterior" })).toBeDisabled();
+  await page.getByRole("button", { name: "Siguiente" }).click();
+  await expect(page.getByRole("cell", { name: "Puesto 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Siguiente" })).toBeDisabled();
+  await page.getByLabel("Resultados por pagina").selectOption("10");
+  await expect(page.getByText("Pagina 1 de 3")).toBeVisible();
+  const filterBox = page.locator('[aria-label="Filtros del listado"]');
+  await filterBox.getByLabel("Categoría actual").selectOption("A2");
+  await filterBox.getByLabel("Puesto").selectOption("Tester");
+  await expect(page.getByText(/No hay salarios que coincidan/)).toBeVisible();
+  expect(queries.at(-1)).toMatchObject({ page: "1", page_size: "10", category: "A2", role: "Tester" });
+});
+
+test("an existing salary can be edited and clears the optional category", async ({ page }) => {
+  await configureApi(page);
+  let stored = { ...entry, functional_category: "A2" };
+  const writes = [];
+  await page.route("https://api.example.test/**", (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === "/config") return json(route, config);
+    if (path === "/me/salary") {
+      if (request.method() === "PUT") {
+        const { consent_accepted, consent_version, ...fields } = request.postDataJSON();
+        writes.push({ consent_accepted, consent_version });
+        stored = fields;
+      }
+      return json(route, stored);
+    }
+    if (path === "/salaries/search") return json(route, { ...salaryPage, items: [stored] });
+    return json(route, {}, 404);
+  });
+  await page.goto("./");
+  await expect(page.getByLabel("Puesto")).toHaveValue("Tester");
+  await page.getByLabel("Categoría según responsabilidades", { exact: true }).selectOption("");
+  await page.getByLabel("Puesto").fill("QA lead");
+  await page.getByRole("checkbox", { name: /He leído el aviso/ }).check();
+  await page.getByRole("button", { name: "Guardar y ver listado" }).click();
+  await expect(page.getByRole("cell", { name: "QA lead" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "No indicada" })).toBeVisible();
+  expect(writes).toEqual([{ consent_accepted: true, consent_version: config.consent_version }]);
+  expect(stored).toEqual({ ...entry, role: "QA lead", functional_category: null });
+});
+
+test("an expired session clears private content and sends the user back to login", async ({ page }) => {
+  await configureApi(page);
+  await page.route("https://api.example.test/**", (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/config") return json(route, config);
+    if (path === "/me/salary") return json(route, entry);
+    return json(route, { detail: "Sesión caducada" }, 401);
+  });
+  await page.goto("./");
+  await expect(page.getByLabel("Puesto")).toHaveValue("Tester");
+  await page.getByRole("button", { name: "Métricas", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("La sesión ha caducado. Vuelve a entrar.");
+  await expect(page.getByLabel("Correo electrónico")).toHaveValue("");
+  await expect(page.getByLabel("Puesto")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Listado", exact: true })).toBeDisabled();
 });

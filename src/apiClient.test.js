@@ -131,4 +131,30 @@ describe("API transport", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("<html>SPA</html>")));
     await expect(client()("/config")).rejects.toMatchObject({ code: "API_INVALID_RESPONSE" });
   });
+
+  it("does not retry or classify a mail provider rejection as an API outage", async () => {
+    const fetch = vi.fn().mockResolvedValue(response({ code: "MAIL_UNAVAILABLE", detail: "Envío de correo no disponible." }, 503));
+    vi.stubGlobal("fetch", fetch);
+    const body = JSON.stringify({ email: "transport-canary@example.test" });
+    await expect(client({ retryAttempts: 2 })("/auth/request-code", { method: "POST", body })).rejects.toMatchObject({
+      code: "MAIL_UNAVAILABLE", status: 503, message: "Envío de correo no disponible.",
+    });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith("https://api.example.com/auth/request-code", expect.objectContaining({
+      body, headers: { Accept: "application/json", "Content-Type": "application/json" },
+    }));
+  });
+
+  it("returns null for a genuine 204 without trying to interpret an absent body", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+    await expect(client()("/empty")).resolves.toBeNull();
+  });
+
+  it.each(["//api.example.test", "https://user:pass@api.example.test", "https://api.example.test?q=1", "https://api.example.test/#x"])(
+    "rejects malformed or ambiguous API base %s before fetching", async (baseUrl) => {
+      const fetch = vi.fn();
+      vi.stubGlobal("fetch", fetch);
+      await expect(client({ baseUrl })("/config")).rejects.toMatchObject({ code: "API_INVALID_URL" });
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
 });

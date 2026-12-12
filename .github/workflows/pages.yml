@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -15,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || vars.PAGES_ENABLED == 'true'
+    if: github.event_name != 'push' || vars.PAGES_ENABLED == 'true'
     name: Build Static Frontend
     runs-on: ubuntu-latest
     steps:
@@ -56,11 +57,13 @@ jobs:
           VITE_API_REQUEST_SPACING_MS: ${{ vars.VITE_API_REQUEST_SPACING_MS || '150' }}
 
       - name: Upload artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
+    if: github.event_name != 'pull_request'
     name: Deploy Pages
     runs-on: ubuntu-latest
     needs: build
