@@ -30,7 +30,7 @@ describe("Open Salaries", () => {
     let online = false;
     setup({ handler: () => { if (!online) throw new TypeError("offline"); } });
     await screen.findByRole("heading", { name: "API no disponible" });
-    change("Email corporativo", "prueba@telefonica.com");
+    change("Correo electrónico", "prueba@telefonica.com");
     expect(btn("Enviar codigo")).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Como funciona y privacidad" })).not.toBeInTheDocument();
     fireEvent.click(btn("Privacidad"));
@@ -40,7 +40,7 @@ describe("Open Salaries", () => {
     online = true;
     fireEvent.click(btn("Reintentar conexión"));
     await waitFor(() => expect(btn("Enviar codigo")).toBeEnabled());
-    expect(screen.getByLabelText("Email corporativo")).toHaveValue("prueba@telefonica.com");
+    expect(screen.getByLabelText("Correo electrónico")).toHaveValue("prueba@telefonica.com");
   });
 
   it("rejects other domains without calling auth and sends the challenge with the code", async () => {
@@ -59,11 +59,11 @@ describe("Open Salaries", () => {
       if (path === "/me/salary" && authenticated) return json(null);
     } });
     await waitFor(() => expect(btn("Enviar codigo")).toBeEnabled());
-    change("Email corporativo", "persona@telefonica.com.example");
+    change("Correo electrónico", "persona@telefonica.com.example");
     fireEvent.click(btn("Enviar codigo"));
     expect(await screen.findByText("Usa un email @telefonica.com")).toBeVisible();
     expect(fetch).toHaveBeenCalledTimes(2);
-    change("Email corporativo", "inventada@TELEFONICA.COM");
+    change("Correo electrónico", "inventada@TELEFONICA.COM");
     fireEvent.click(btn("Enviar codigo"));
     await screen.findByLabelText("Codigo de 6 digitos");
     expect(screen.getByText(/Revisa tu bandeja de entrada/)).toBeVisible();
@@ -132,7 +132,7 @@ describe("Open Salaries", () => {
     expect(screen.queryByRole("button", { name: "Ver listado", exact: true })).not.toBeInTheDocument();
     expect(btn("Guardar y ver listado")).toBeEnabled();
     fireEvent.click(btn("Salir"));
-    expect(await screen.findByLabelText("Email corporativo")).toHaveValue("");
+    expect(await screen.findByLabelText("Correo electrónico")).toHaveValue("");
     expect(btn("Listado")).toBeDisabled();
     expect(fetch.mock.calls.filter(([url]) => url.endsWith("/auth/logout"))).toHaveLength(1);
   });
@@ -194,7 +194,7 @@ describe("Open Salaries", () => {
         : json({ code: "MAIL_UNAVAILABLE", detail: "Envío de correo no disponible. Inténtalo de nuevo más tarde." }, 503);
     } });
     await waitFor(() => expect(btn("Enviar codigo")).toBeEnabled());
-    change("Email corporativo", "prueba@telefonica.com");
+    change("Correo electrónico", "prueba@telefonica.com");
     fireEvent.click(btn("Enviar codigo"));
     expect(await screen.findByRole("alert")).toHaveTextContent("Envío de correo no disponible. Inténtalo de nuevo más tarde.");
     expect(screen.queryByRole("heading", { name: "API no disponible" })).not.toBeInTheDocument();

@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const config = {
+  allowed_email_domain: "telefonica.com",
   supported_companies: ["TID"], supported_categories: ["A2"], min_gross_salary: 12000,
   gender_field_enabled: false, metrics_min_group_size: 3, metrics_percentile: 50, consent_version: "v3",
 };
@@ -24,7 +25,7 @@ test("static build renders under the repository path with no API configured", as
   await page.getByRole("button", { name: "Privacidad", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Como funciona y privacidad" })).toBeVisible();
   await page.getByRole("button", { name: "Email", exact: true }).click();
-  await expect(page.getByLabel("Email corporativo")).toBeVisible();
+  await expect(page.getByLabel("Correo electrónico")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Open Salaries" })).toBeVisible();
   expect(errors).toEqual([]);
@@ -59,11 +60,11 @@ test("network outage keeps the UI usable and recovers without reloading", async 
   });
   await page.goto("./");
   await expect(page.getByRole("heading", { name: "API no disponible" })).toBeVisible();
-  await page.getByLabel("Email corporativo").fill("persona@empresa.com");
+  await page.getByLabel("Correo electrónico").fill("persona@empresa.com");
   online = true;
   await page.getByRole("button", { name: "Reintentar conexión" }).click();
   await expect(page.getByRole("button", { name: "Enviar codigo" })).toBeEnabled();
-  await expect(page.getByLabel("Email corporativo")).toHaveValue("persona@empresa.com");
+  await expect(page.getByLabel("Correo electrónico")).toHaveValue("persona@empresa.com");
   await expect(page.getByRole("heading", { name: "API no disponible" })).toHaveCount(0);
 });
 
@@ -112,7 +113,7 @@ test("login, salary, list, metrics and logout work against an independent API", 
     return json(route, { status: "ok" });
   });
   await page.goto("./");
-  await page.getByLabel("Email corporativo").fill("persona@telefonica.com");
+  await page.getByLabel("Correo electrónico").fill("persona@telefonica.com");
   await page.getByRole("button", { name: "Enviar codigo" }).click();
   await page.getByLabel("Codigo de 6 digitos").fill("741852");
   await page.getByRole("button", { name: "Verificar", exact: true }).click();
@@ -135,6 +136,6 @@ test("login, salary, list, metrics and logout work against an independent API", 
   await expect(page.getByRole("button", { name: "Salir", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Salario", exact: true }).click();
   await page.getByRole("button", { name: "Salir", exact: true }).click();
-  await expect(page.getByLabel("Email corporativo")).toBeVisible();
+  await expect(page.getByLabel("Correo electrónico")).toBeVisible();
   expect(mutations).toEqual(["/auth/request-code", "/auth/verify-code", "/me/salary", "/auth/logout"]);
 });

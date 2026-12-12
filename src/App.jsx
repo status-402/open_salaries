@@ -4,7 +4,7 @@ import { ApiUnavailableError, isApiUnavailableError, requestApi } from "./apiCli
 
 const defaultConfig = {
   supported_categories: ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4", "C1", "C2", "Otros"],
-  allowed_email_domain: "telefonica.com",
+  allowed_email_domain: "gmail.com",
   metrics_min_group_size: 5,
   metrics_percentile: 50,
   min_gross_salary: 12000,
@@ -315,8 +315,9 @@ export function App() {
     setError("");
     setStatus("");
     const address = email.trim();
-    if (!/^[^\s@]+@telefonica\.com$/i.test(address)) {
-      setError("Usa un email @telefonica.com");
+    const [local, domain, ...extra] = address.toLowerCase().split("@");
+    if (!local || /\s/.test(local) || extra.length || domain !== config.allowed_email_domain) {
+      setError(`Usa un email @${config.allowed_email_domain}`);
       return;
     }
     const result = await api("/auth/request-code", { method: "POST", body: JSON.stringify({ email: address }) }, "Solicitando código...");
@@ -555,7 +556,7 @@ export function App() {
               <p>Publica solo datos que quieras compartir con todas las personas que tambien hayan publicado su salario.</p>
             </header>
             <div className="info-grid">
-              <article><h3>Acceso</h3><p>El acceso se limita a direcciones @telefonica.com. Cuando se envía un código por correo, el proveedor recibe la dirección para entregarlo.</p></article>
+              <article><h3>Acceso</h3><p>Se requiere una dirección @{config.allowed_email_domain}. El proveedor de correo recibe la dirección para entregar el código.</p></article>
               <EmailPrivacyExplanation />
               <article><h3>Datos compartidos</h3><p>Quienes publican ven tu puesto, categoría actual, categoría según responsabilidades si la indicas y salario bruto anual. No se muestra tu email ni se pide tu nombre, pero la combinación de datos podría identificarte. No incluyas nombres ni contactos en el puesto.</p></article>
               <article><h3>Edición y sesión</h3><p>Puedes editar lo que has publicado. Cerrar sesión no retira tu publicación.</p></article>
@@ -566,7 +567,7 @@ export function App() {
         {step === "login" && (
           <form className="form" onSubmit={(event) => handleRequestCode(event).catch(handleApiError)}>
             <p className="required-note"><span aria-hidden="true">*</span> Campos obligatorios</p>
-            <label className="required-field"><RequiredText>Email corporativo</RequiredText><input type="email" maxLength={254} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+            <label className="required-field"><RequiredText>Correo electrónico</RequiredText><input type="email" maxLength={254} autoComplete="off" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
             <button type="submit" className="button primary" disabled={isBusy || !initialized}>Enviar codigo</button>
           </form>
         )}
