@@ -149,6 +149,17 @@ describe("Open Salaries", () => {
     expect(screen.queryByRole("complementary", { name: "Aviso de demostración" })).not.toBeInTheDocument();
   });
 
+  it("only loads the privacy GIF when the explanation is opened", () => {
+    setup();
+    fireEvent.click(btn("Privacidad"));
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    fireEvent.click(btn("Ver cómo se protege mi correo"));
+    expect(screen.getByRole("img")).toHaveAttribute("src", expect.stringMatching(/^\/.*privacidad-email\.gif$/));
+    expect(btn("Ocultar explicación animada")).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(btn("Ocultar explicación animada"));
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+  });
+
   it("confirms email delivery only on the code screen after a successful request", async () => {
     let deliveryAvailable = false;
     setup({ appConfig: { ...config, auth_mode: "email" }, handler: (path) => {

@@ -418,6 +418,19 @@ select:focus {
   background: rgba(3, 12, 28, 0.64);
 }
 
+.privacy-animation-toggle {
+  margin-bottom: 4px;
+}
+
+.privacy-animation {
+  display: block;
+  width: 100%;
+  max-width: 544px;
+  height: auto;
+  margin-top: 12px;
+  border-radius: 12px;
+}
+
 .filters {
   max-width: 100%;
   min-width: 0;

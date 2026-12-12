@@ -39,6 +39,23 @@ function RequiredText({ children }) {
   return <span className="label-text">{children}</span>;
 }
 
+function EmailPrivacyExplanation() {
+  const [animationOpen, setAnimationOpen] = useState(false);
+
+  return (
+    <article>
+      <h3>Email protegido</h3>
+      <p>No guardamos tu dirección de correo en la base de datos. Para reconocer tu cuenta, guardamos un identificador generado a partir de ella con una clave secreta (HMAC). Esto no te hace completamente anónimo.</p>
+      <button type="button" className="button ghost privacy-animation-toggle" aria-expanded={animationOpen} aria-controls="privacy-email-animation" onClick={() => setAnimationOpen((open) => !open)}>
+        {animationOpen ? "Ocultar explicación animada" : "Ver cómo se protege mi correo"}
+      </button>
+      <div id="privacy-email-animation" hidden={!animationOpen}>
+        {animationOpen && <img className="privacy-animation" src={`${import.meta.env.BASE_URL}privacidad-email.gif`} width="544" height="308" alt="El servidor recibe tu correo y lo transforma en un identificador HMAC. La base de datos guarda el identificador, no la dirección de correo." />}
+      </div>
+    </article>
+  );
+}
+
 function ResponsibilitiesCategoryField({ categories, value, onChange }) {
   const [helpOpen, setHelpOpen] = useState(false);
   return (
@@ -509,7 +526,7 @@ export function App() {
             </header>
             <div className="info-grid">
               <article><h3>Acceso</h3><p>El acceso se limita a direcciones @telefonica.com. Cuando se envía un código por correo, el proveedor recibe la dirección para entregarlo.</p></article>
-              <article><h3>Email protegido</h3><p>La base de datos no guarda el email en claro; usa un identificador HMAC. Esto es seudonimización, no anonimato absoluto. Las sesiones usan cookies HttpOnly.</p></article>
+              <EmailPrivacyExplanation />
               <article><h3>Datos compartidos</h3><p>Quienes publican ven tu puesto, categoría actual, categoría según responsabilidades si la indicas y salario bruto anual. No se muestra tu email ni se pide tu nombre, pero la combinación de datos podría identificarte. No incluyas nombres ni contactos en el puesto.</p></article>
               <article><h3>Edición y sesión</h3><p>Puedes editar lo que has publicado. Cerrar sesión no retira tu publicación.</p></article>
             </div>
