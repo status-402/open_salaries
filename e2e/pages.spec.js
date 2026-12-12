@@ -91,6 +91,12 @@ test("HTML gateway errors leave the page visible", async ({ page }) => {
 
 test("login, salary, list, metrics and logout work against an independent API", async ({ page }) => {
   await configureApi(page);
+  const canary = "browser-private-canary@telefonica.com";
+  const consoleMessages = [];
+  const urls = [];
+  page.on("console", (message) => consoleMessages.push(message.text()));
+  page.on("pageerror", (error) => consoleMessages.push(error.message));
+  page.on("request", (request) => urls.push(request.url()));
   let authenticated = false;
   let salary = null;
   const mutations = [];
@@ -99,8 +105,15 @@ test("login, salary, list, metrics and logout work against an independent API", 
     const path = new URL(request.url()).pathname;
     if (request.method() !== "GET") mutations.push(path);
     if (path === "/config") return json(route, config);
-    if (path === "/auth/request-code") return json(route, { message: "Enviado" });
-    if (path === "/auth/verify-code") { authenticated = true; return json(route, { has_salary: false }); }
+    if (path === "/auth/request-code") {
+      expect(request.postDataJSON()).toEqual({ email: canary });
+      return json(route, { challenge_id: "q".repeat(43) }, 202);
+    }
+    if (path === "/auth/verify-code") {
+      expect(request.postDataJSON()).toEqual({ email: canary, challenge_id: "q".repeat(43), code: "741852" });
+      authenticated = true;
+      return json(route, { has_salary: false });
+    }
     if (path === "/auth/logout") { authenticated = false; return json(route, { message: "Sesión cerrada" }); }
     if (!authenticated) return json(route, { detail: "No autenticado" }, 401);
     if (path === "/me/salary") {
@@ -112,15 +125,19 @@ test("login, salary, list, metrics and logout work against an independent API", 
     }
     if (path === "/salaries/search") return json(route, salaryPage);
     if (path === "/metrics/average-by-category") return json(route, [{ category: "A2", average_gross_salary: 60000, percentile_gross_salary: 60000, count: 5 }]);
-    return json(route, { status: "ok" });
+    if (path === "/me/role-options") return json(route, { roles: ["Tester"] });
+    return json(route, {}, 404);
   });
   await page.goto("./");
-  await page.getByLabel("Correo electrónico").fill("persona@telefonica.com");
+  await page.getByLabel("Correo electrónico").fill(canary);
   await page.getByRole("button", { name: "Enviar codigo" }).click();
+  await expect(page.getByRole("button", { name: "Listado", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Métricas", exact: true })).toBeDisabled();
   await page.getByLabel("Codigo de 6 digitos").fill("741852");
   await page.getByRole("button", { name: "Verificar", exact: true }).click();
   await expect(page.getByLabel(/Nombre visible/)).toHaveCount(0);
   await page.getByLabel("Puesto").fill("Tester");
+  await expect(page.locator("#salary-role-options option")).toHaveAttribute("value", "Tester");
   await page.getByLabel("Categoría actual").selectOption("A2");
   await page.getByLabel(/Salario bruto anual/).fill("60000");
   await page.getByRole("checkbox", { name: /He leído el aviso/ }).check();
@@ -137,7 +154,41 @@ test("login, salary, list, metrics and logout work against an independent API", 
   await expect(page.getByRole("heading", { name: "Salario medio por categoria" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Salir", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Salario", exact: true }).click();
+  await page.reload();
+  await expect(page.getByLabel("Puesto")).toHaveValue("Tester");
   await page.getByRole("button", { name: "Salir", exact: true }).click();
   await expect(page.getByLabel("Correo electrónico")).toBeVisible();
+  await expect(page.getByLabel("Correo electrónico")).toBeEmpty();
+  const storage = await page.evaluate(async () => ({
+    local: Object.entries(localStorage), session: Object.entries(sessionStorage), cookies: document.cookie,
+    databases: await indexedDB.databases(), caches: await caches.keys(),
+  }));
+  expect(storage).toEqual({ local: [], session: [], cookies: "", databases: [], caches: [] });
+  expect(consoleMessages.join("\n")).not.toContain(canary);
+  expect(decodeURIComponent(urls.join("\n"))).not.toContain(canary);
   expect(mutations).toEqual(["/auth/request-code", "/auth/verify-code", "/me/salary", "/auth/logout"]);
+});
+
+test("mail failure stays on the email form without persisting or logging the address", async ({ page }) => {
+  await configureApi(page);
+  const canary = "mail-failure-private@telefonica.com";
+  const logs = [];
+  page.on("console", (message) => logs.push(message.text()));
+  page.on("pageerror", (error) => logs.push(error.message));
+  await page.route("https://api.example.test/**", (route) => {
+    if (route.request().url().endsWith("/config")) return json(route, config);
+    if (route.request().url().endsWith("/auth/request-code")) {
+      return json(route, { code: "MAIL_UNAVAILABLE", detail: "Envío de correo no disponible. Inténtalo de nuevo más tarde." }, 503);
+    }
+    return json(route, {}, 401);
+  });
+  await page.goto("./");
+  await page.getByLabel("Correo electrónico").fill(canary);
+  await page.getByRole("button", { name: "Enviar codigo" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Envío de correo no disponible. Inténtalo de nuevo más tarde.");
+  await expect(page.getByLabel("Correo electrónico")).toHaveValue(canary);
+  await expect(page.getByLabel("Codigo de 6 digitos")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByLabel("Correo electrónico")).toBeEmpty();
+  expect(logs.join("\n")).not.toContain(canary);
 });

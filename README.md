@@ -86,6 +86,8 @@ Los navegadores que bloquean cookies de terceros pueden impedir la sesión inclu
 
 ## Verificación
 
+La suite de navegador verifica acceso simulado, publicación, restauración de sesión, Listado, Métricas, cierre de sesión y fallos de envío. Las direcciones sintéticas de las pruebas no deben aparecer en URLs, consola ni almacenamiento persistente del sitio. No grabar trazas de Playwright de un inicio de sesión con un correo real.
+
 ```bash
 npm test
 npm run build
