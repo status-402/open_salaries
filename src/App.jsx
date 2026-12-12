@@ -322,10 +322,7 @@ export function App() {
     const result = await api("/auth/request-code", { method: "POST", body: JSON.stringify({ email: address }) }, "Solicitando código...");
     setChallengeId(result?.challenge_id ?? "");
     setCode("");
-    const confirmation = config.auth_mode === "email"
-      ? "Te hemos enviado un correo con el código. Revisa tu bandeja de entrada."
-      : "Introduce el código de seis dígitos para continuar.";
-    setStatus(confirmation, "verify");
+    setStatus("Te hemos enviado un correo con el código. Revisa tu bandeja de entrada.", "verify");
     showDataView("verify");
   }
 
@@ -500,7 +497,6 @@ export function App() {
   const canExpandView = step === "list" || step === "metrics";
   const isWideView = canExpandView && isDataViewExpanded;
   const layoutAction = isWideView ? "Volver al tamaño normal" : "Ampliar a pantalla completa";
-  const isDemo = config.auth_mode !== "email";
   const canBrowse = authenticated && hasPublishedSalary;
   const navigation = [
     ["salary", "Salario", authenticated, () => setStep("salary")],
@@ -511,7 +507,7 @@ export function App() {
 
   return (
     <div className="app-layout">
-      {isDemo && <aside className="demo-banner" aria-label="Aviso de demostración"><strong>DEMO · No introduzcas datos reales</strong><p>No se envían correos en modo demo.</p></aside>}
+      <aside className="demo-banner" aria-label="Aviso de demostración"><strong>DEMO · No introduzcas datos salariales reales</strong></aside>
     <main className={isWideView ? "mistica-shell wide-view" : "mistica-shell"}>
       <section className="mistica-hero" aria-hidden={isWideView || undefined}>
         <div className="mistica-hero-content">

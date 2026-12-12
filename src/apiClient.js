@@ -75,6 +75,9 @@ export function createApiClient(overrides = {}) {
       let data;
       try { data = text ? JSON.parse(text) : undefined; } catch { data = undefined; }
       if (!response.ok) {
+        if (path === "/auth/request-code" && response.status === 503 && data?.code === "MAIL_UNAVAILABLE") {
+          throw new ApiError(errorMessage(data, response.status), { status: 503, code: "MAIL_UNAVAILABLE" });
+        }
         const ErrorType = response.status >= 500 ? ApiUnavailableError : ApiError;
         throw new ErrorType(errorMessage(data, response.status), { status: response.status, code: "API_HTTP_ERROR" });
       }

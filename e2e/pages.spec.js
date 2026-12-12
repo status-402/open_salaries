@@ -31,20 +31,20 @@ test("static build renders under the repository path with no API configured", as
   expect(failedAssets).toEqual([]);
 });
 
-test("demo banner spans the viewport without taking a column in the layout", async ({ page }) => {
+test("the layout spans the viewport on mobile and desktop", async ({ page }) => {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("./");
+    await expect(page.getByRole("main")).toBeVisible();
     const banner = page.getByRole("complementary", { name: "Aviso de demostración" });
     await expect(banner).toBeVisible();
     const bannerBox = await banner.boundingBox();
     const mainBox = await page.getByRole("main").boundingBox();
-    expect(bannerBox.x).toBe(0);
-    expect(bannerBox.y).toBe(0);
-    const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
-    expect(bannerBox.width).toBe(viewportWidth);
+    expect(mainBox.x).toBe(0);
     expect(mainBox.y).toBeCloseTo(bannerBox.height);
+    const viewportWidth = await page.evaluate(() => document.documentElement.clientWidth);
     expect(mainBox.width).toBe(viewportWidth);
+    expect(bannerBox.width).toBe(viewportWidth);
     await expect(page.getByRole("main").locator(".mistica-hero + .mistica-panel")).toBeVisible();
   }
 });
@@ -123,6 +123,12 @@ test("login, salary, list, metrics and logout work against an independent API", 
   await page.getByRole("checkbox", { name: /He leído el aviso/ }).check();
   await page.getByRole("button", { name: "Guardar y ver listado" }).click();
   await expect(page.getByRole("cell", { name: "Tester" })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const headers = page.locator(".salary-list-table th");
+  const columnWidths = () => headers.evaluateAll((cells) => cells.map((cell) => cell.getBoundingClientRect().width));
+  const normalWidths = await columnWidths();
+  await page.getByRole("button", { name: "Ampliar a pantalla completa" }).click();
+  await expect.poll(async () => (await columnWidths()).every((width, index) => width > normalWidths[index])).toBe(true);
   await expect(page.getByRole("button", { name: /CSV/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Métricas", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Salario medio por categoria" })).toBeVisible();

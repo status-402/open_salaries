@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.jsx";
 
-const config = { auth_mode: "demo", allowed_email_domain: "telefonica.com", min_gross_salary: 12000,
+const config = { allowed_email_domain: "telefonica.com", min_gross_salary: 12000,
   supported_categories: ["A2", "B1", "Otros"], consent_version: "v2" };
 const publication = { role: "Gerente", category: "Otros", functional_category: "B1", gross_salary: 60000 };
 const json = (body, status = 200) => ({ ok: status < 400, status, text: async () => JSON.stringify(body) });
@@ -66,18 +66,13 @@ describe("Open Salaries", () => {
     change("Email corporativo", "inventada@TELEFONICA.COM");
     fireEvent.click(btn("Enviar codigo"));
     await screen.findByLabelText("Codigo de 6 digitos");
-    expect(screen.queryByText(/Revisa tu bandeja de entrada/)).not.toBeInTheDocument();
-    expect(screen.getByText("Introduce el código de seis dígitos para continuar.")).toBeVisible();
+    expect(screen.getByText(/Revisa tu bandeja de entrada/)).toBeVisible();
     change("Codigo de 6 digitos", "741852");
     fireEvent.click(btn("Verificar"));
     expect(await screen.findByLabelText("Puesto")).toBeVisible();
     expect(screen.queryByText(/Puedes (publicar|editar) tu salario/)).not.toBeInTheDocument();
     expect(btn("Listado")).toBeDisabled();
     expect(btn("Métricas")).toBeDisabled();
-    const banner = screen.getByRole("complementary", { name: "Aviso de demostración" });
-    expect(banner).toHaveTextContent("DEMO · No introduzcas datos reales");
-    expect(banner).toHaveTextContent("No se envían correos en modo demo.");
-    expect(banner).not.toHaveTextContent(/@|\d{6}/);
   });
 
   it("publishes only the four fields with consent, shows all four and allows navigation and logout", async () => {
@@ -142,11 +137,13 @@ describe("Open Salaries", () => {
     expect(fetch.mock.calls.filter(([url]) => url.endsWith("/auth/logout"))).toHaveLength(1);
   });
 
-  it("shows no demo labels in email mode and restores an existing publication", async () => {
-    setup({ initial: publication, appConfig: { ...config, auth_mode: "email" } });
+  it("restores an existing publication and keeps the demo banner without fixed-code instructions", async () => {
+    setup({ initial: publication });
     expect(await screen.findByLabelText("Puesto")).toHaveValue("Gerente");
     expect(btn("Listado")).toBeEnabled();
-    expect(screen.queryByRole("complementary", { name: "Aviso de demostración" })).not.toBeInTheDocument();
+    const banner = screen.getByRole("complementary", { name: "Aviso de demostración" });
+    expect(banner).toHaveTextContent("DEMO · No introduzcas datos salariales reales");
+    expect(banner).not.toHaveTextContent(/\d{6}|No se envían correos/);
   });
 
   it("only loads the privacy GIF when the explanation is opened", () => {
@@ -191,15 +188,16 @@ describe("Open Salaries", () => {
 
   it("confirms email delivery only on the code screen after a successful request", async () => {
     let deliveryAvailable = false;
-    setup({ appConfig: { ...config, auth_mode: "email" }, handler: (path) => {
+    setup({ handler: (path) => {
       if (path === "/auth/request-code") return deliveryAvailable
         ? json({ challenge_id: "challenge" }, 202)
-        : json({ detail: "No se pudo enviar el correo." }, 400);
+        : json({ code: "MAIL_UNAVAILABLE", detail: "Envío de correo no disponible. Inténtalo de nuevo más tarde." }, 503);
     } });
     await waitFor(() => expect(btn("Enviar codigo")).toBeEnabled());
     change("Email corporativo", "prueba@telefonica.com");
     fireEvent.click(btn("Enviar codigo"));
-    expect(await screen.findByText("No se pudo enviar el correo.")).toBeVisible();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Envío de correo no disponible. Inténtalo de nuevo más tarde.");
+    expect(screen.queryByRole("heading", { name: "API no disponible" })).not.toBeInTheDocument();
     const confirmation = /Revisa tu bandeja de entrada/;
     expect(screen.queryByText(confirmation)).not.toBeInTheDocument();
     deliveryAvailable = true;

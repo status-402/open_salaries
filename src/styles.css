@@ -56,10 +56,15 @@ select {
 
 .app-layout > .mistica-shell {
   flex: 1;
+  min-height: 0;
 }
 
-.demo-banner + .mistica-shell {
-  min-height: 0;
+.demo-banner {
+  background: #801d29;
+  border-bottom: 1px solid #ff7b88;
+  color: #fff;
+  padding: 0.65rem 1rem;
+  text-align: center;
 }
 
 .eyebrow {
@@ -501,6 +506,16 @@ table {
   width: 7rem;
 }
 
+@media (min-width: 901px) {
+  .wide-view .salary-list-table th.salary-list-amount {
+    width: 24%;
+  }
+
+  .wide-view .salary-list-table th.salary-list-category {
+    width: 18%;
+  }
+}
+
 .salary-list-table .salary-list-category {
   padding-inline: 8px;
 }
@@ -622,12 +637,3 @@ table:not(.salary-list-table) td:last-child,
     transition: none;
   }
 }
-.demo-banner {
-  background: #801d29;
-  border-bottom: 1px solid #ff7b88;
-  color: #fff;
-  padding: 0.65rem 1rem;
-  text-align: center;
-}
-
-.demo-banner p { margin: 0.25rem 0 0; }
