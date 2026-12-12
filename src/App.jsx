@@ -239,8 +239,8 @@ export function App() {
     return `/salaries/search?${params.toString()}`;
   }
 
-  async function fetchSalaryPage(nextPage, nextFilters, nextPageSize, loadingMessage = "Cargando listado...") {
-    return api(buildSalariesSearchPath(nextPage, nextFilters, nextPageSize), {}, loadingMessage);
+  async function fetchSalaryPage(nextPage, nextFilters, nextPageSize) {
+    return api(buildSalariesSearchPath(nextPage, nextFilters, nextPageSize), {}, "Cargando listado...");
   }
 
   function showDataView(view) {
@@ -403,55 +403,6 @@ export function App() {
     loadSalaries(boundedPage, filters, pageSize).catch(handleApiError);
   }
 
-  function downloadCsv(items) {
-    const rows = [
-      ["Empresa", "Categoria asignada", "Categoria segun funciones", "Equipo", "Rol", "Personal externo", "Salario bruto anual", "Bonus %", "Bruto anual total", "Sin revision fuera de ciclo", "Mes ultima revision", "% subida ultima revision", "Genero"],
-      ...items.map((item) => [
-        item.internal_company,
-        item.category ?? "",
-        item.functional_category ?? "",
-        item.team ?? "",
-        item.role ?? "",
-        formatYesNo(item.is_external_personnel),
-        item.gross_salary,
-        item.bonus_percentage,
-        item.total_compensation,
-        formatYesNo(item.has_never_had_out_of_cycle_review),
-        item.last_review_month ?? "",
-        item.last_review_raise_percentage ?? "",
-        item.gender ?? "",
-      ]),
-    ];
-    const csv = rows.map((row) => row.map(csvEscape).join(",")).join("\n");
-    const link = document.createElement("a");
-    link.href = `data:text/csv;charset=utf-8,${encodeURIComponent(csv)}`;
-    link.download = "open-salaries.csv";
-    document.body.append(link);
-    link.click();
-    link.remove();
-  }
-
-  async function exportCsv() {
-    if (pendingCount.current) return;
-    try {
-      await withApiLoading("Preparando CSV...", async () => {
-        const firstPage = await fetchSalaryPage(1, filters, 100, "Preparando CSV...");
-        const items = [...firstPage.items];
-        for (let nextPage = 2; nextPage <= firstPage.total_pages; nextPage += 1) {
-          const currentPage = await fetchSalaryPage(nextPage, filters, 100, "Preparando CSV...");
-          items.push(...currentPage.items);
-        }
-        downloadCsv(items);
-      });
-    } catch (err) {
-      if (err.status === 429 || err.status === 401) {
-        handleApiError(err);
-        return;
-      }
-      setListError(`No se pudo preparar el CSV. ${err.message}`);
-    }
-  }
-
   async function logout() {
     if (pendingCount.current) return;
     try {
@@ -556,10 +507,10 @@ export function App() {
               <p>Publica solo datos que quieras compartir con todas las personas que tambien hayan publicado su salario.</p>
             </header>
             <div className="info-grid">
-              <article><h3>Acceso</h3><p>Se requiere una dirección @{config.allowed_email_domain}. El proveedor de correo recibe la dirección para entregar el código.</p></article>
+              <article><h3>Acceso</h3><p>Se requiere una dirección @{config.allowed_email_domain}. Brevo recibe la dirección para entregar el código. Los códigos y las sesiones caducan.</p></article>
               <EmailPrivacyExplanation />
               <article><h3>Datos compartidos</h3><p>Quienes publican ven tu puesto, categoría actual, categoría según responsabilidades si la indicas y salario bruto anual. No se muestra tu email ni se pide tu nombre, pero la combinación de datos podría identificarte. No incluyas nombres ni contactos en el puesto.</p></article>
-              <article><h3>Edición y sesión</h3><p>Puedes editar lo que has publicado. Cerrar sesión no retira tu publicación.</p></article>
+              <article><h3>Conservación y edición</h3><p>Puedes editar lo que has publicado. Tu publicación no caduca automáticamente y cerrar sesión no la retira.</p></article>
             </div>
           </div>
         )}
@@ -583,7 +534,7 @@ export function App() {
         {step === "salary" && (
           <form className="form grid" onSubmit={(event) => handleSaveSalary(event).catch(handleApiError)}>
             <p className="required-note wide"><span aria-hidden="true">*</span> Campos obligatorios</p>
-            <p className="privacy-warning wide">Quienes también hayan publicado podrán ver los datos de este formulario, pero no tu email. No incluyas tu nombre ni datos de contacto: la información compartida podría identificarte.</p>
+            <p className="privacy-warning wide">Quienes también hayan publicado podrán ver los datos de este formulario, pero no tu email. La publicación no caduca automáticamente. No incluyas tu nombre ni datos de contacto: la información compartida podría identificarte.</p>
             <label className="required-field"><RequiredText>Puesto</RequiredText><input maxLength={80} list="salary-role-options" placeholder="Busca o escribe un puesto" autoComplete="off" value={salary.role} onFocus={loadRoleOptions} onChange={(event) => updateSalary("role", event.target.value)} required /></label>
             <datalist id="salary-role-options">{roleOptions?.map((role) => <option key={role} value={role} />)}</datalist>
             <label className="required-field"><RequiredText>Categoría actual</RequiredText><select value={salary.category} onChange={(event) => updateSalary("category", event.target.value)} required><option value="" disabled>Selecciona categoría</option>{config.supported_categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>

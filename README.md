@@ -64,7 +64,7 @@ Cambiar variables requiere ejecutar de nuevo el workflow. Son configuración pú
 
 Los valores inválidos usan defaults acotados. Las lecturas también reintentan fallos de red y timeout. No se reintentan 401/403/422/429, respuestas malformadas, POST ni PUT. Ante un fallo de escritura se avisa de que el servidor podría haberla procesado.
 
-Todas las llamadas muestran spinner, incluyendo arranque, sesión, guardado, exportación completa y salida. Las acciones se deshabilitan mientras hay peticiones. La información pública sigue siendo navegable. «Reintentar conexión» vuelve a cargar la configuración y restaura la sesión al arrancar; durante el uso comprueba la conexión sin repetir escrituras ni sustituir el formulario por datos remotos. Los borradores se conservan en memoria, no tras cerrar o recargar.
+Todas las llamadas muestran spinner, incluyendo arranque, sesión, guardado y salida. Las acciones se deshabilitan mientras hay peticiones. La información pública sigue siendo navegable. «Reintentar conexión» vuelve a cargar la configuración y restaura la sesión al arrancar; durante el uso comprueba la conexión sin repetir escrituras ni sustituir el formulario por datos remotos. Los borradores se conservan en memoria, no tras cerrar o recargar.
 
 Los errores de red/CORS, timeout, 5xx y respuestas HTML inesperadas muestran avisos legibles. El navegador no permite distinguir con certeza una caída de red de un bloqueo CORS. La cola limita esta pestaña, no el tráfico agregado de todos los usuarios.
 

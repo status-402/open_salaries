@@ -20,10 +20,12 @@ test("static build renders under the repository path with no API configured", as
   page.on("response", (response) => { if (response.status() >= 400) failedAssets.push(response.url()); });
   await page.goto("./");
   await expect(page.getByRole("heading", { name: "Open Salaries" })).toBeVisible();
+  await expect(page.getByText("DEMO · No introduzcas datos salariales reales")).toBeVisible();
   await expect(page.getByText(/La API todavía no está configurada/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Enviar codigo" })).toBeDisabled();
   await page.getByRole("button", { name: "Privacidad", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Como funciona y privacidad" })).toBeVisible();
+  await expect(page.getByText(/Tu publicación no caduca automáticamente/)).toBeVisible();
   await page.getByRole("button", { name: "Email", exact: true }).click();
   await expect(page.getByLabel("Correo electrónico")).toBeVisible();
   await page.reload();
